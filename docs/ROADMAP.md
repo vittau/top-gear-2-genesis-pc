@@ -63,7 +63,7 @@ The other groups have no set order.
 | Visual | [Widescreen on the other screens](#widescreen-on-the-other-screens) | Track intro, menus, shop and results extended to widescreen. Deferred by the owner to the final phase. | [17](tasks/17-widescreen-menu-screens.md) |
 | Visual | [Arbitrary car colours](#arbitrary-car-colours) | HSL picker replacing the game's car-colour page, not limited to the Genesis palette. | |
 | Gameplay | [Analog control](#analog-control) | Proportional steering injected into the game's steering routine; triggers only if partial throttle makes sense. | |
-| Gameplay | [Cheats page](#cheats-page) | Pick any of the 64 races and set money/upgrades from the Esc menu, through the game's own password path. | |
+| Gameplay | [Cheats page](#cheats-page) | Pick any of the 64 races and set money/upgrades from the Esc menu, through the game's own password path. **Implemented** (task 43); CONTINUE-route qualification pending. | [43](tasks/43-cheats-page.md) |
 | Save states | [Car setup screen](#save-states-on-the-car-setup-screen) | Save and load on the setup screen, on a new game and between races. | [27](tasks/27-setup-screen-quickstate.md) |
 | Save states | [Live 2P race after a load](#live-2p-race-after-a-load) | Show a loaded split-screen race resuming live, not under the game's PAUSE. | |
 | Audio | [Separate Music and SFX volumes](#separate-music-and-sfx-volumes) | **Done (task 30).** Two live-switchable faders in every sound mode, byte-identical at 100 %. | [30](tasks/30-clean-fm-and-pcm.md) |
@@ -287,6 +287,12 @@ steering and throttle code in RAM and ROM, and see how Cannonball maps its
 wheel.
 
 ### Cheats page
+
+**Implemented** in [task 43](tasks/43-cheats-page.md): `CHEATS` in the Esc menu
+with country, race slot, difficulty, money, parts and paints, applied through a
+native rendition of the password loader's writes. Loader-exact bytes, the C
+codec and the mid-race refusal are verified; qualifying the CONTINUE route
+end to end is pending.
 
 *Owner request, 2026-11-07.*
 

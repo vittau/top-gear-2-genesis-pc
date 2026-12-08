@@ -1,6 +1,6 @@
 # Engine, core and UI patches
 
-The parent repository pins remain upstream commits. These 16 area patches apply
+The parent repository pins remain upstream commits. These 18 area patches apply
 in place in sorted order: numbered files target `segagenesisrecomp/`, `core-*`
 its nested `external/m68k-recomp-core/`, and `ui-*` targets `recomp-ui/`.
 No submodule branch is pushed and no submodule pin is changed.
@@ -24,6 +24,7 @@ No submodule branch is pushed and no submodule pin is changed.
 | `0013-expose-game-scale-vocabulary-and-runtime-menu-layout.patch` | Use the game render-scale choices and host menu layout after the complete runtime settings surface has been assembled. |
 | `0014-declare-runtime-overlay-visibility.patch` | Expose the host visibility query through a public C header instead of game-side copied prototypes. |
 | `0015-save-the-both-effects-chip-in-quickstates-and-rewinds.patch` | Carry the BOTH-mode effects chip in quickstates and rewinds, as an optional trailer that older states simply do not have, so a race loaded from a menu keeps its engine sound. |
+| `0016-add-game-owned-runtime-menu-actions.patch` | Let a game own ACTION rows in the in-game menu (a second press plus a report line), so pages like TG2's CHEATS can rewrite state without the runner knowing game policy. |
 | `core-0001-dispatch-pushed-rts-targets-with-exact-stack-deltas.patch` | Account every guest stack adjustment before choosing a normal return or a computed tail dispatch. |
 | `ui-0001-apply-runtime-layout-policy-and-wrap-help-footers.patch` | Share explicit section policy across both menu backends and reserve measured software help height above settings rows. |
 

@@ -1,0 +1,88 @@
+From a0bcfadf6c49d59a34043753b23570035dda7213 Mon Sep 17 00:00:00 2001
+From: Vitor Machado <2932830+vittau@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 09:28:49 -0300
+Subject: [PATCH] Add game-owned runtime menu actions
+
+The runtime menu already delegates row values to the game through
+GameSpec.runtime_ui_get/set and appends game-owned descriptors from
+runtime_ui_items, but it had no equivalent seam for ACTION rows. A game could
+offer settings and toggles in the in-game menu, never an action of its own, so
+the only actions available were the runner's built-ins: resume, quit and the
+quickstate rows.
+
+GameSpec.runtime_ui_action(key, confirmed, &status) closes that gap. The
+runner asks the game after its built-in keys and treats these results: 0 is a
+key the game does not own, 1 ran, 2 asks for a second press (the runner shows
+its confirmation prompt and calls again with confirmed = 1). When the game
+sets *status to a message the runner puts it in the footer and leaves the menu
+open, so an action that produces something the player must read -- a generated
+password, a refusal -- is not replaced by the "Done" notice.
+
+Additive: a spec that leaves the field NULL keeps exactly the previous
+behaviour. The extra descriptor array grows from 20 to 32 entries so a game
+with a large page still fits.
+---
+ runner/game_spec.h |  9 +++++++++
+ runner/main.c      | 19 ++++++++++++++++++-
+ 2 files changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/runner/game_spec.h b/runner/game_spec.h
+index cee8b19..98840e9 100644
+--- a/runner/game_spec.h
++++ b/runner/game_spec.h
+@@ -86,6 +86,15 @@ typedef struct GameSpec {
+     const struct RecompRuntimeUiLayout *runtime_ui_layout;
+     int (*runtime_ui_get)(const char *key, int *out);
+     int (*runtime_ui_set)(const char *key, int value);
++    /* Game-owned ACTION rows, which the game appends through
++     * runtime_ui_items like any other row. Return 1 when the action ran, 2
++     * when the player must press the row a second time (the runner shows a
++     * confirmation prompt and calls again with confirmed = 1), and 0 for a key
++     * the game does not own. When *status is set to a non-NULL string the
++     * runner shows it in the footer and leaves the menu open, so an action can
++     * report a result the player has to read (a generated code, a refusal). */
++    int (*runtime_ui_action)(const char *key, int confirmed,
++                             const char **status);
+     /* Game-owned additive features may compose with the common video provider. */
+     const struct RecompLauncherCModProvider *(*mods)(
+         const struct RecompLauncherCModProvider *base);
+diff --git a/runner/main.c b/runner/main.c
+index 709d784..2502b98 100644
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -501,6 +501,23 @@ static int runtime_ui_action(void *p, const RecompRuntimeUiItem *i) {
+         if (ok) recomp_runtime_ui_close(c->ui);
+         return ok;
+     }
++    if (g_game_spec.runtime_ui_action) {
++        const char *status = NULL;
++        int result = g_game_spec.runtime_ui_action(i->key, 0, &status);
++        if (result == 2) {
++            /* A game-owned action that rewrites persistent state takes a
++             * second press, exactly like the built-in destructive rows. */
++            result = recomp_runtime_ui_confirm(c->ui, i, "Press again to confirm")
++                   ? g_game_spec.runtime_ui_action(i->key, 1, &status) : 0;
++        }
++        if (status) {
++            /* The game has something to report; keep the menu open so the
++             * player can read it (a generated password, a refusal). */
++            recomp_runtime_ui_set_status(c->ui, status);
++            return 0;
++        }
++        if (result == 1) return 1;
++    }
+     return 0;
+ }
+ static int runtime_ui_key(SDL_Keycode k) {
+@@ -3899,7 +3916,7 @@ int main(int argc, char *argv[])
+             cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
+         }
+         {
+-            static RecompRuntimeUiItem items[20]; unsigned count=0;
++            static RecompRuntimeUiItem items[32]; unsigned count=0;
+             if (game_video_has_viewport(g_game_spec.video)) {
+                 memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
+             }
+-- 
+2.54.0 (Apple Git-157)
+

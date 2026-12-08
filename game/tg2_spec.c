@@ -11,7 +11,9 @@
 #include "tg2_race.h"
 #include "tg2_video.h"
 #include "tg2_options.h"
+#include "tg2_cheats.h"
 #include "tg2_audio.h"
+#include "recomp_runtime_ui.h"
 #include <stdio.h>
 #include <string.h>
 #ifdef GEN_ENABLE_TRACE
@@ -21,6 +23,7 @@ static const GameDebugCommand commands[] = {
     {"tg2_video", tg2_video_command},
     {"tg2_highres", tg2_video_highres_command},
     {"tg2_ui", tg2_options_ui_command},
+    {"tg2_cheats", tg2_cheats_command},
 };
 
 #include "cmd_server.h"
@@ -48,7 +51,47 @@ static void tg2_frame_pre(uint64_t frame_count)
     int live = tg2_race_tick_active();
     if (live && !s_race_live) s_race60 = tg2_race60_requested();
     s_race_live = live;
+    /* The CHEATS page refuses to rewrite state while a race reads it. */
+    tg2_cheats_frame_pre(live);
     tg2_video_frame(frame_count, live && s_race60);
+}
+
+/* ── In-game menu rows ─────────────────────────────────────────────────────
+ * The port options and the CHEATS page are one descriptor list: they share
+ * the runtime menu's vocabulary, layout policy and callbacks. */
+static RecompRuntimeUiItem s_menu_items[32];
+static size_t s_menu_count;
+static void tg2_build_menu_items(void)
+{
+    if (s_menu_count) return;
+    size_t n = 0, m = 0;
+    const RecompRuntimeUiItem *opts = tg2_options_runtime_items(&n);
+    const RecompRuntimeUiItem *cheats = tg2_cheats_runtime_items(&m);
+    size_t limit = sizeof s_menu_items / sizeof s_menu_items[0];
+    if (!opts || !cheats || n + m > limit) return;
+    for (size_t i = 0; i < n; ++i) s_menu_items[i] = opts[i];
+    for (size_t i = 0; i < m; ++i) s_menu_items[n + i] = cheats[i];
+    s_menu_count = n + m;
+}
+static const struct RecompRuntimeUiItem *tg2_runtime_items(size_t *count)
+{
+    tg2_build_menu_items();
+    if (count) *count = s_menu_count;
+    return s_menu_items;
+}
+static int tg2_runtime_get(const char *key, int *out)
+{
+    return tg2_options_runtime_get(key, out) || tg2_cheats_runtime_get(key, out);
+}
+static int tg2_runtime_set(const char *key, int value)
+{
+    return tg2_options_runtime_set(key, value) ||
+           tg2_cheats_runtime_set(key, value);
+}
+static int tg2_runtime_action(const char *key, int confirmed,
+                              const char **status)
+{
+    return tg2_cheats_runtime_action(key, confirmed, status);
 }
 
 /* ── Option surface ────────────────────────────────────────────────────────
@@ -179,10 +222,11 @@ const GameSpec g_game_spec = {
     .pad_trigger_bits = tg2_pad_trigger_bits,
     .load_settings = tg2_options_load,
     .save_settings = tg2_options_save,
-    .runtime_ui_items = tg2_options_runtime_items,
+    .runtime_ui_items = tg2_runtime_items,
     .runtime_ui_layout = &tg2_runtime_layout,
-    .runtime_ui_get = tg2_options_runtime_get,
-    .runtime_ui_set = tg2_options_runtime_set,
+    .runtime_ui_get = tg2_runtime_get,
+    .runtime_ui_set = tg2_runtime_set,
+    .runtime_ui_action = tg2_runtime_action,
     .mods = tg2_mods,
     .on_post_reset = tg2_post_reset,
     .on_state_loaded = tg2_post_reset,

@@ -1650,3 +1650,55 @@ the launcher) and lock TYPE 1 for both players. Details in
 Not verified: real Deck/DualSense/Xbox hardware. Trigger and stick axes share
 `SDL_GameControllerGetAxis` and the same deadzone code, which already works on
 those devices.
+
+## CHEATS page (task 43, 2026-12-08)
+
+The page composes a championship state and applies it with a native rendition
+of the ROM password loader ($023B50..$023BDE). Everything below ran headless
+(SDL dummy video/audio, software renderer, `--turbo`), on the same build.
+
+**What the apply writes.** Disassembled the loader for this task; `A3` is
+`$FF8408`, so its displacements are `$FF16BE` (country `<< 2`), `$FF189E`
+(password flag), `$FF2420` (stage), `$FF1B84` and `$FF1FDC` (money),
+`$FF1B5E..$FF1B66` and `$FF1FB6..$FF1FBE` (nine bytes each: engine, wet, dry,
+gearbox, nitro, front, rear, side, paint). The page reproduces those groups and
+writes `country*4 + slot` plus the ROM descriptor from `$01B8E8 + index*4` into
+`$FF241C`, so races 2-4 are reachable (a password cannot express a slot). It
+leaves `$FF189E` alone.
+
+**Menu apply** (`python3 tools/cheats_probe.py`, exit 0). Germany, race 2,
+Championship, 1,023,000 for both players, parts level 3, stock red/blue:
+
+| Address | Written |
+|---|---|
+| `$FF16BE` | `0015` (index 21) |
+| `$FF241C` | `0001C82E` (ROM table match) |
+| `$FF2420` | `0002` |
+| `$FF1B84` / `$FF1FDC` | `03FF` / `03FF` |
+| `$FF1B5E..$FF1B66` | `030303030303030300` |
+| `$FF1FB6..$FF1FBE` | `030303030303030301` |
+| `$FF189E` | unchanged |
+
+The generated password was `J4BZ1]PD#F%\4\V?`, identical to
+`tools/tg2_password.py` for the same fields — the C port of the salt key, the
+80-bit permutation and the 15-bit checksum matches the reference exactly. The
+page row walk, the two-press confirm and the footer
+(`APPLIED GERMANY 2 CHAMPIONSHIP`) are in `build/cheats/` (`cheats-page.png`,
+`cheats-apply-row.png`, `cheats-applied.png`).
+
+**Mid-race refusal** (`python3 tools/cheats_probe.py --race`, exit 0). The
+scripted route reaches a 1P race (the `picture Nx200` marker), the page is
+opened and APPLY pressed twice: every address above is unchanged before and
+after and the log has no `cheat applied` line (`build/cheats-race/`).
+
+**Stock picture.** `--hash-frames 60 --max-frames 400` still prints frame 60
+`0x2A0B972960C5E325` and frame 300 `0x1131D937D70234FD`.
+
+**Evidence paths.** `build/cheats/`, `build/cheats-race/` (ignored build
+trees); commands `tools/cheats_probe.py [--race]`.
+
+**Not verified.** The CONTINUE route (car setup / shop / between races). A
+fresh 1P game started from the title menu re-creates the car and moves the race
+index, so that route cannot qualify the feature: the page's help text steers
+the player to CONTINUE. Qualifying it needs the task-25 password route to park
+on the car-setup screen; the plan is in `docs/tasks/43-cheats-page.md`.

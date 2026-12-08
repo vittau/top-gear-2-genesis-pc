@@ -352,7 +352,11 @@ static const char *runtime_section_name(const char *section) {
     if (!strcmp(section, "Save states")) return "SAVE STATES";
     return section;
 }
-static const char *const runtime_sections[] = {"VIDEO", "AUDIO", "SYSTEM", "MODS", "SAVE STATES"};
+/* CHEATS is a game-owned page (tg2_cheats.c); it sits next to the
+ * presentation mods and before the save-state page. */
+static const char *const runtime_sections[] = {
+    "VIDEO", "AUDIO", "SYSTEM", "MODS", "CHEATS", "SAVE STATES"
+};
 const RecompRuntimeUiLayout tg2_runtime_layout = {
     runtime_section_name, runtime_sections, sizeof runtime_sections / sizeof runtime_sections[0]
 };
