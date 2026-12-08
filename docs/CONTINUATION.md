@@ -60,14 +60,10 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   Cologne and Bordeaux with NumPy available (it never ran before: the checker
   needs NumPy, and the system Python lacks it). Details:
   [task 44](tasks/44-frankfurt-highres.md#result).
-- **60 fps road motion — task 45 (next, owner decision 2026-12-08).** At
-  60 fps the road's forward motion (stripe phase, ground bands) steps at the
-  game's ~20 picture builds/s, because synthesized rows take atlas row/bank
-  from the nearest real picture; curves and sprites interpolate at 60 Hz, so
-  the road reads as laggy. The owner chose to **recompute the per-line raster
-  (VSRAM list) natively from an interpolated camera position** rather than
-  interpolate stripe-phase boundaries. Investigation started:
-  [task 45](tasks/45-race60-road-motion.md).
+- **60 fps road motion — task 45: done** (`163ab73`, owner accepted on
+  2026-12-08). Synthesized 60 fps rows re-take the stripe phase at the
+  interpolated view position with the game's own emitter rule (player 1's
+  emitter `$0079D6`); details in [task 45](tasks/45-race60-road-motion.md).
 - [Detailed compound poles, task 38](tasks/38-highres-poles.md): mapped, not
   implemented; preserve compound identity, height, clipping and priority.
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority

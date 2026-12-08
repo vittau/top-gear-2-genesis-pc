@@ -1,6 +1,7 @@
 # Task 45: 60 fps road motion steps at the game's picture rate
 
-**Status: implemented on `main` (2026-12-08), awaiting the owner's visual check.** Owner decision: recompute the per-line
+**Status: done — implemented on `main` (`163ab73`) and accepted by the owner
+on 2026-12-08 after playing at 60 fps ("Ficou ótimo").** Owner decision: recompute the per-line
 raster natively from an interpolated camera position (option 2), rather than
 interpolating stripe-phase boundaries between pictures.
 
@@ -104,4 +105,4 @@ The displayed list pointer `$FF231E` alternates between pictures.
   WAVs identical; golden re-recorded and a second run passes. 4× + 60 fps
   Cologne N× audit passes (downscale failures are the sky-gradient setting,
   task 44). Manifests empty.
-- Not verified: the owner's visual check; bit-4 tracks; family switches.
+- Not verified: bit-4 tracks; family switches (none occurred on the measured tracks).
