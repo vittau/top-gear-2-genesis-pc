@@ -1,6 +1,8 @@
 # Task 44: Frankfurt (Germany 3) falls back to a native road at N×
 
-**Status: fixed on `main` (2026-12-08), pending owner visual acceptance.** Any
+**Status: done — fixed on `main` (`09124e0`) and accepted by the owner on
+2026-12-08** after playing Frankfurt at 4× with 60 fps ("Funcionou bem.
+Frankfurt, e a pista suave."). Any
 change to the high-resolution road is restricted to **Opus, Fable or Sol**
 (`AGENTS.md`). Read `HIGHRES.md` §13 and task 41 first. The cause and the
 evidence are in [Result](#result) below.
@@ -178,6 +180,5 @@ Two corrections to the earlier reading:
 
 ### Not verified
 
-- Owner visual acceptance on the Germany 2 → 3 sequence at 4× and 60 fps.
 - Stockholm (47) and San Francisco (63) were not driven; the fix is
   data-driven, so any other track with a verge-14 atlas follows the same rule.

@@ -49,8 +49,9 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Frankfurt (Germany 3) native road at N× — task 44: fixed on `main`,
-  awaiting the owner's visual check** at 4× on Germany 2 → 3. Cause: the N×
+- **Frankfurt (Germany 3) native road at N× — task 44: done** (fixed on
+  `main` in `09124e0`; the owner played Frankfurt at 4× with 60 fps and
+  accepted it on 2026-12-08). Cause: the N×
   road model (and the 60 fps road envelope) recognised road texels by the
   fixed nibbles 6/13/14; Frankfurt's atlas draws the same art with verge 14,
   asphalt 13, lane 12, so ~55k rows per 900-frame drive were declined. The set
