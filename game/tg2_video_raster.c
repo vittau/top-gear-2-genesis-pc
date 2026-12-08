@@ -91,12 +91,51 @@ static void control_capture_row(const GVDP *v, int line, int nw, int w,
     }
 }
 #endif
+#ifdef GEN_ENABLE_TRACE
+/* ---- Road raster evidence (task 45, dev only) ---------------------------
+ * TG2_ROAD_LIST_TRACE=<path> appends one binary record per presented
+ * picture: "TG2L", frame (u32), displayed list pointer $FF231E (u32),
+ * pictures built $FF23B4 (u16), player-1 view position $FF1946 (u32),
+ * presented VSRAM B and H-scroll B per line (224 + 224 big-endian words),
+ * then the raw RAM $FF44EA..$FF5F69 that holds the game's raster lists.
+ * It never alters a pixel or guest state. */
+#define ROAD_LIST_RAM 0x44EAu
+#define ROAD_LIST_LEN 0x1A80u
+static FILE *road_list_trace;
+static int road_list_trace_checked;
+static unsigned short road_list_vb[224], road_list_hb[224];
+static void put16(unsigned char *p, unsigned v) { p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
+static void put32(unsigned char *p, unsigned v) { put16(p, v >> 16); put16(p + 2, v); }
+static void road_list_trace_row(const GVDP *v, int line) {
+    if (!road_list_trace_checked) {
+        const char *path = getenv("TG2_ROAD_LIST_TRACE");
+        road_list_trace_checked = 1;
+        if (path && *path) road_list_trace = fopen(path, "wb");
+    }
+    if (!road_list_trace || line < 0 || line >= 224 || tg2v_reference_pass) return;
+    road_list_vb[line] = (unsigned short)(v->vsram[1] & 1023);
+    road_list_hb[line] = (unsigned short)(tg2v_hscroll(v, line, 1) & 1023);
+    if (line != 223) return;
+    static unsigned char record[18 + 224 * 4 + ROAD_LIST_LEN];
+    unsigned char *p = record;
+    memcpy(p, "TG2L", 4); p += 4;
+    put32(p, (unsigned)tg2v_present_frame); p += 4;
+    put32(p, tg2_ram32(0x231E)); p += 4;
+    put16(p, tg2_ram16(0x23B4)); p += 2;
+    put32(p, tg2_ram32(0x1946)); p += 4;
+    for (int i = 0; i < 224; ++i, p += 2) put16(p, road_list_vb[i]);
+    for (int i = 0; i < 224; ++i, p += 2) put16(p, road_list_hb[i]);
+    for (unsigned i = 0; i < ROAD_LIST_LEN; ++i) *p++ = g_ram[(ROAD_LIST_RAM + i) & 0xFFFFu];
+    fwrite(record, 1, (size_t)(p - record), road_list_trace);
+}
+#endif
 void tg2v_draw_scanline(const GVDP *v, int line, const uint32_t *native, int nw, uint32_t *out,
                      int w) {
     render_scanline(v, line, native, nw, out, w);
     tg2v_note_crop_row(line, out, w);
 #ifdef GEN_ENABLE_TRACE
     control_capture_row(v, line, nw, w, out);
+    road_list_trace_row(v, line);
 #endif
 }
 /* S3: a render scale above 1 presents an N x canvas whose content is the 1x

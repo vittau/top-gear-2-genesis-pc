@@ -12,6 +12,7 @@ static int current_actor = -1;
 unsigned tg2v_serial, tg2v_overflow, tg2v_matched_pieces, tg2v_margin_pieces;
 void tg2_video_reset(void) {
     tg2v_presentation_clear();
+    tg2_road_phase_reset();
     tg2_highres_reset();
     tg2_actors_reset();
     tg2v_highres_wanted = 0;
@@ -35,6 +36,10 @@ int tg2_video_hook(uint32_t pc) {
     } else if (pc == 0xB5FA && tg2_actors_logging()) tg2_actors_log_header();
     if (!tg2v_renderer_enabled())
         return 0;
+    if (pc == 0x79D6) {
+        if (tg2v_race60) tg2_road_phase_capture();
+        return 0;
+    }
     if (pc == 0x67EE) {
         building.count = 0; current_actor = -1;
         tg2_actors_begin(&building.actors);

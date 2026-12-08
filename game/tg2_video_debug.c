@@ -27,6 +27,13 @@ void tg2_video_command(int id, const char *json) {
                   (unsigned long long)(tg2v_from_picture ? tg2v_from_picture->frame : 0),
                   (unsigned long long)(tg2v_to_picture ? tg2v_to_picture->frame : 0), tg2v_phase_num, tg2v_phase_den);
     n += snprintf(out + n, sizeof out - n,
+                  ",\"road_phase_captures\":%u,\"road_phase_lookups\":%u,\"road_phase_misses\":%u,"
+                  "\"road_phase_rows\":%llu,\"road_phase_family_kept\":%llu,"
+                  "\"road_phase_last_staging\":%u,\"road_phase_last_shown\":%u",
+                  tg2_road_phase_captures(), tg2_road_phase_lookups(), tg2_road_phase_misses(),
+                  tg2v_phase_rows, tg2v_phase_family_kept,
+                  tg2_road_phase_last_staging(), tg2_road_phase_last_shown());
+    n += snprintf(out + n, sizeof out - n,
                   ",\"highres_scale\":%d,\"highres_present_scale\":%d,"
                   "\"highres_capture_frames\":%u,"
                   "\"highres_capture_us\":%.3f,\"highres_capture_rows\":%u,"

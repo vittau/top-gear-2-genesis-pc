@@ -37,7 +37,10 @@ Picture *tg2v_from_picture, *tg2v_to_picture;
 unsigned tg2v_phase_num, tg2v_phase_den;
 static Scene mixed_scene;
 /* Optional read-only qualification stream. Each row owns three complete
- * plane-B index strips: the two real endpoints and the actual presented row.
+ * plane-B index strips: the two real endpoints and the actual presented row,
+ * plus (TG2ROAD2) the nearer endpoint's row at the presented atlas row with
+ * its own H-scroll: the authored row a re-taken stripe phase selects (task
+ * 45), so the checker can prove the image is that row, translated.
  * Export before sprites/HUD so occlusion cannot hide broken road topology. */
 #ifdef GEN_ENABLE_TRACE
 static FILE *road_audit;
@@ -53,7 +56,7 @@ static void audit_begin(void) {
              (unsigned long long)tg2v_present_frame);
     road_audit = fopen(path, "wb");
     if (!road_audit) { perror(path); exit(1); }
-    fwrite("TG2ROAD1", 1, 8, road_audit);
+    fwrite("TG2ROAD2", 1, 8, road_audit);
     unsigned header[] = {(unsigned)tg2v_present_frame, (unsigned)tg2v_from_picture->frame,
         (unsigned)tg2v_to_picture->frame, tg2v_phase_num, tg2v_phase_den, (unsigned)-384,
         1024, 140, 73};
@@ -68,16 +71,16 @@ unsigned tg2v_hscroll(const GVDP *v, int line, int plane) {
 }
 #ifdef GEN_ENABLE_TRACE
 static void audit_row(int line, const GVDP *a, const GVDP *b, const GVDP *image,
-                      int image_hs) {
+                      int image_hs, unsigned image_vsram) {
     if (!road_audit || line < 140 || line > 212) return;
     /* The presented strip keeps the translated H-scroll explicitly: the row's
      * endpoint snapshots are restored before this export, so the image must
      * not be read back from the (now original) snapshot. Sprites never reach
      * this plane-B-only export. */
-    const GVDP *sources[] = {a, b, image};
-    for (int i = 0; i < 3; ++i) {
+    const GVDP *sources[] = {a, b, image, image};
+    for (int i = 0; i < 4; ++i) {
         const GVDP *v = sources[i];
-        unsigned py = (line + v->vsram[1]) & 511;
+        unsigned py = (line + (i >= 2 ? image_vsram : v->vsram[1])) & 511;
         unsigned hs = i == 2 ? (unsigned)image_hs : tg2v_hscroll(v, line, 1);
         unsigned base = (v->reg[4] & 7) << 13;
         audit_u32(py);
@@ -245,6 +248,9 @@ static void presentation_begin(const GVDP *v) {
         tg2v_select_scene(v);
         if (tg2v_shown) p->scene = *tg2v_shown;
         else memset(&p->scene, 0, sizeof p->scene);
+        const Tg2RoadPhase *phase = tg2_road_phase_for(key);
+        if (phase) p->phase = *phase;
+        else p->phase.valid = 0;
         capture_picture = 1;
     }
     if (tg2v_present_frame < PRESENT_DELAY) return;
@@ -269,6 +275,33 @@ static void presentation_begin(const GVDP *v) {
 #ifdef GEN_ENABLE_TRACE
     audit_begin();
 #endif
+}
+/* Rows whose phase was re-taken, and pair changes left at the nearest
+ * picture's choice because they would change the row's width (template
+ * 1/2 <-> 3/4). Exposed through `tg2_video` for the evidence tools. */
+unsigned long long tg2v_phase_rows, tg2v_phase_family_kept;
+static void road_phase_row(GVDP *row, int line, int nearer_b) {
+    const Tg2RoadPhase *pa = &tg2v_from_picture->phase, *pb = &tg2v_to_picture->phase;
+    const Tg2RoadPhase *ps = nearer_b ? pb : pa;
+    if (!pa->valid || !pb->valid || !tg2v_phase_num || tg2v_phase_num >= tg2v_phase_den)
+        return;
+    int32_t delta = (int32_t)(pb->view - pa->view);
+    if (delta <= -0x40000 || delta >= 0x40000)         /* lap wrap, reset */
+        return;
+    uint32_t view = pa->view + (uint32_t)(int32_t)((int64_t)delta * tg2v_phase_num /
+                                                    tg2v_phase_den);
+    int i = line - TG2_ROAD_PHASE_TOP;               /* emitter line */
+    int own = tg2_road_phase_class(ps, ps->view, i);
+    int now = tg2_road_phase_class(ps, view, i);
+    if (!own || !now || own == now)
+        return;
+    /* Only a row the emitter rule reproduces is re-phased (99.4 % of road
+     * lines on Cologne; the rest keep the nearest picture's row). */
+    if ((row->vsram[1] & 0x3FF) != (tg2_road_phase_vsram(ps, i, own) & 0x3FF))
+        return;
+    if ((own <= 2) != (now <= 2)) { ++tg2v_phase_family_kept; return; }
+    row->vsram[1] = (uint16_t)(tg2_road_phase_vsram(ps, i, now) & 0x3FF);
+    ++tg2v_phase_rows;
 }
 void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                      uint32_t *out, int w) {
@@ -300,6 +333,13 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
      * 60 fps (and evicted the very VRAM the renderer then reads); the undo
      * log is at most 64 sprite entries plus one scroll tg2_word. */
     GVDP *row_vdp = (GVDP *)source;
+    /* Task 45: the stripe phase is the row's choice between the two members
+     * of an authored template pair (identical art and width, other palette
+     * bank). Re-take that choice at the interpolated view position with the
+     * game's own emitter rule, so lane marks and ground bands advance every
+     * V-int; geometry, art, palette and VRAM stay the nearest picture's. */
+    unsigned vsram_saved = row_vdp->vsram[1];
+    road_phase_row(row_vdp, line, nearer_b);
     /* VSRAM selects a row in one of four authored road atlases, carrying
      * width, stripe phase, palette bank and ground type together. Keep that
      * entire discrete row, VRAM, CRAM and register state from ONE endpoint.
@@ -376,8 +416,10 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
         put_word(row_vdp->vram, sprite_undo_addr[i] + 6, sprite_undo_x[i]);
     }
     /* Endpoint snapshots must read as real pictures in the audit export. */
+    unsigned image_vsram = row_vdp->vsram[1];
+    row_vdp->vsram[1] = vsram_saved;
 #ifdef GEN_ENABLE_TRACE
-    audit_row(line, a, b, row_vdp, (int)hs);
+    audit_row(line, a, b, row_vdp, (int)hs, image_vsram);
 #endif
 }
 /* Engine seam (patch 0033): called once per completed picture, after every

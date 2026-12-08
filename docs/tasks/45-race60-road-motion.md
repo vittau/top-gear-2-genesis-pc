@@ -1,6 +1,6 @@
 # Task 45: 60 fps road motion steps at the game's picture rate
 
-**Status: investigation (2026-12-08).** Owner decision: recompute the per-line
+**Status: implemented on `main` (2026-12-08), awaiting the owner's visual check.** Owner decision: recompute the per-line
 raster natively from an interpolated camera position (option 2), rather than
 interpolating stripe-phase boundaries between pictures.
 
@@ -83,3 +83,25 @@ The displayed list pointer `$FF231E` alternates between pictures.
    and pair family, and choose the template-pair member from the variant
    recomputed at the interpolated view position (plus the alternate-list
    rule from 1). Stock and 60 fps Off must stay byte-identical.
+
+## Implementation (2026-12-08)
+
+- `game/tg2_road_phase.c`: a read-only `game_hook` at `$0079D6` records the
+  emitter inputs per raster list (staging `$FF231A` equals the displayed
+  `$FF231E`; emitter line i is screen line i+8). Each 60 fps picture keeps
+  them; a synthesized row re-takes the stripe phase at the interpolated view
+  position and switches only between members of the same template pair
+  (same art and width). Family changes (1/2 ↔ 3/4) are counted and kept
+  (`road_phase_family_kept`: 0 on Cologne and Frankfurt).
+- Road audit format `TG2ROAD2` adds the re-phased authored row;
+  `tools/check_road_artifacts.py` accepts a pair mate only as an exact
+  translation of that row.
+- Evidence: 60 fps road audit passed — Cologne 622 synthesized pictures,
+  36,988 lines, 1,105 re-phased, 0 violations; Frankfurt 594 / 32,516 / 341,
+  0 violations. Off and boot hashes unchanged (frame 60 `0x2A0B972960C5E325`,
+  frame 300 `0x1131D937D70234FD`, also with 60 fps on). `tools/regression.py`:
+  every Off case identical; On cases differ only in race frames 3120–5160, all
+  WAVs identical; golden re-recorded and a second run passes. 4× + 60 fps
+  Cologne N× audit passes (downscale failures are the sky-gradient setting,
+  task 44). Manifests empty.
+- Not verified: the owner's visual check; bit-4 tracks; family switches.

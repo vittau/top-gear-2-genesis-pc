@@ -17,15 +17,18 @@ import numpy as np
 
 def load(path):
     data = path.read_bytes()
-    if data[:8] != b'TG2ROAD1':
+    # TG2ROAD1: endpoints a, b and the presented row. TG2ROAD2 adds the
+    # nearer endpoint's row at the presented atlas row (task 45 phase).
+    strips = {b'TG2ROAD1': 3, b'TG2ROAD2': 4}.get(data[:8])
+    if not strips:
         raise ValueError(f'invalid road capture: {path}')
     frame, a, b, num, den, origin, width, y, height = struct.unpack_from('<9I', data, 8)
     if origin & 0x80000000:
         origin -= 1 << 32
     dtype = np.dtype([('py', '<u4'), ('hs', '<u4'), ('pixels', 'u1', (width,))])
-    if len(data) != 44 + height * 3 * dtype.itemsize:
+    if len(data) != 44 + height * strips * dtype.itemsize:
         raise ValueError(f'incomplete road capture: {path}')
-    rows = np.frombuffer(data, dtype=dtype, offset=44).reshape(height, 3)
+    rows = np.frombuffer(data, dtype=dtype, offset=44).reshape(height, strips)
     return dict(frame=frame, a=a, b=b, num=num, den=den, origin=origin,
                 width=width, y=y, height=height), rows
 
@@ -264,12 +267,26 @@ def main():
                                        right[:, :2].min(axis=1) - right[:, 2],
                                        right[:, 2] - right[:, :2].max(axis=1),
                                        np.zeros(h['height'], dtype=int)])
-        stripe_error = np.abs(stripes[:, :2] - stripes[:, 2:3]).min(axis=1)
-        discrete = (rows['py'][:, 2] != rows['py'][:, 0]) & (rows['py'][:, 2] != rows['py'][:, 1])
         side = int(h['num'] * 2 >= h['den'])
-        delta = left[:, 2] - left[:, side]
+        py = rows['py'].astype(int)
+        discrete = (py[:, 2] != py[:, 0]) & (py[:, 2] != py[:, 1])
+        source = side
+        if rows.shape[1] == 4:
+            # A re-taken stripe phase (task 45) may show the other member of
+            # the nearer endpoint's template pair: same family, same
+            # perspective row, so the same art and width. Strip 3 is that
+            # authored row with the endpoint's own H-scroll.
+            family = np.where(py < 288, 0, 1)
+            k = np.where(py < 288, py % 144, (py - 288) % 72)
+            mate = (family[:, 2] == family[:, side]) & (k[:, 2] == k[:, side]) & (py[:, 3] == py[:, 2])
+            rephased = discrete & mate
+            totals['rephased_lines'] = totals.get('rephased_lines', 0) + int((rephased & valid).sum())
+            discrete = discrete & ~mate
+            source = 3
+        stripe_error = np.abs(stripes[:, [0, 1, source]] - stripes[:, 2:3]).min(axis=1)
+        delta = left[:, 2] - left[:, source]
         indices = np.clip(np.arange(h['width'])[None, :] - delta[:, None], 0, h['width'] - 1)
-        translated = np.take_along_axis(pix[:, side], indices, axis=1)
+        translated = np.take_along_axis(pix[:, source], indices, axis=1)
         mismatches = (translated != pix[:, 2]).sum(axis=1)
         totals['unchecked_synthesized_frames'] += int(not valid.any())
         totals['tested_road_lines'] += int(valid.sum())

@@ -10,6 +10,7 @@
 #include "genesis_runtime.h"
 #include "tg2_race.h"
 #include "tg2_memory.h"
+#include "tg2_road_phase.h"
 #include "video/genesis_dac.h"
 #include "video/genesis_vdp.h"
 #include <math.h>
@@ -39,6 +40,7 @@ typedef struct {
     GVDP row[PRESENT_ROWS];
     RoadGeometry road[PRESENT_ROWS];
     Scene scene;
+    Tg2RoadPhase phase;          /* the emitter inputs of this picture */
     uint64_t frame;
     int valid;
 } Picture;
@@ -111,6 +113,7 @@ void tg2v_presentation_clear(void);
 extern int tg2v_presented_cropped;
 int tg2v_promoted_sat(int link);
 extern int tg2v_race60;
+extern unsigned long long tg2v_phase_rows, tg2v_phase_family_kept;
 int tg2v_renderer_enabled(void);
 int tg2v_road_x(int nx, int scroll, int py);
 extern Tg2VideoScrollRow tg2v_rows[240];

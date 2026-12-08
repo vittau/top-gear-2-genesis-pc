@@ -135,6 +135,13 @@ kind = "game_hook"
 [[widescreen_site]]
 addr = 0x006982
 kind = "game_hook"
+# Player 1's road emitter entry (raw ROM 322B 94D0; `jsr $79D6` at $6908 and
+# $694C): its inputs give each line's stripe phase at any view position, so
+# 60 fps synthesized pictures move the road at 60 Hz (game/tg2_road_phase.c,
+# task 45). Read-only.
+[[widescreen_site]]
+addr = 0x0079D6
+kind = "game_hook"
 
 # Port-owned controls (game/tg2_controls.c), as native replacements: the
 # setup carousel's input handler ($021A62) wraps over four rows, and its
