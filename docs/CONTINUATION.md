@@ -66,7 +66,8 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   from the nearest real picture; curves and sprites interpolate at 60 Hz, so
   the road reads as laggy. The owner chose to **recompute the per-line raster
   (VSRAM list) natively from an interpolated camera position** rather than
-  interpolate stripe-phase boundaries. Not started.
+  interpolate stripe-phase boundaries. Investigation started:
+  [task 45](tasks/45-race60-road-motion.md).
 - [Detailed compound poles, task 38](tasks/38-highres-poles.md): mapped, not
   implemented; preserve compound identity, height, clipping and priority.
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority
