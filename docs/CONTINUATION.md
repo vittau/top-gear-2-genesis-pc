@@ -49,19 +49,23 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Frankfurt (Germany 3) falls back to a native road at N× — task 44**
-  (owner report 2026-12-08, reproduced locally). After a championship started
-  with the CHEATS page at 4×, Germany 2 (Cologne) was correct and Germany 3
-  (Frankfurt) rendered native. Reproduced **without the cheat** through the
-  password route: Frankfurt's N× picture downscales to the 1× reference with a
-  mean diff of **2.2** (a native upscale) where Cologne scores 16.8 and
-  Bordeaux 15.5 (real re-rasterisation). Bordeaux is the other fog-class race
-  and is fine, so this is **Frankfurt-specific**, not the fog class and not the
-  cheat — the page only made the race reachable sooner. The 4× canvas and the
-  overscan crop are correct; the road model and the S4 actor promotion fall
-  back. Next: instrument `model_road` for Frankfurt and report the per-row
-  rejection reason (the task has the reproduction). The fix touches the N× road
-  and is **restricted to Opus, Fable or Sol**.
+- **Frankfurt (Germany 3) native road at N× — task 44: fixed on `main`,
+  awaiting the owner's visual check** at 4× on Germany 2 → 3. Cause: the N×
+  road model (and the 60 fps road envelope) recognised road texels by the
+  fixed nibbles 6/13/14; Frankfurt's atlas draws the same art with verge 14,
+  asphalt 13, lane 12, so ~55k rows per 900-frame drive were declined. The set
+  now follows each row's exterior nibble; other tracks are unchanged (zero
+  verge-14 rows on Cologne/Bordeaux). The N× road audit passes on Frankfurt,
+  Cologne and Bordeaux with NumPy available (it never ran before: the checker
+  needs NumPy, and the system Python lacks it). Details:
+  [task 44](tasks/44-frankfurt-highres.md#result).
+- **60 fps road motion — task 45 (next, owner decision 2026-12-08).** At
+  60 fps the road's forward motion (stripe phase, ground bands) steps at the
+  game's ~20 picture builds/s, because synthesized rows take atlas row/bank
+  from the nearest real picture; curves and sprites interpolate at 60 Hz, so
+  the road reads as laggy. The owner chose to **recompute the per-line raster
+  (VSRAM list) natively from an interpolated camera position** rather than
+  interpolate stripe-phase boundaries. Not started.
 - [Detailed compound poles, task 38](tasks/38-highres-poles.md): mapped, not
   implemented; preserve compound identity, height, clipping and priority.
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority

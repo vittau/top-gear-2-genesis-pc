@@ -1,8 +1,9 @@
 # Task 44: Frankfurt (Germany 3) falls back to a native road at N×
 
-**Status: reproduced locally (2026-12-08); not fixed.** Any change to the
-high-resolution road is restricted to **Opus, Fable or Sol** (`AGENTS.md`).
-Read `HIGHRES.md` §13 and task 41 first.
+**Status: fixed on `main` (2026-12-08), pending owner visual acceptance.** Any
+change to the high-resolution road is restricted to **Opus, Fable or Sol**
+(`AGENTS.md`). Read `HIGHRES.md` §13 and task 41 first. The cause and the
+evidence are in [Result](#result) below.
 
 ## Symptom
 
@@ -78,3 +79,105 @@ Captures from this session: `build/task44/drive/{frankfurt,cologne}-scale4/`.
 - Off/1× canonical hashes unchanged; Cologne, Bordeaux and the qualified
   tracks unchanged.
 - Owner visual acceptance on the same Germany 2 → 3 sequence, at 4× and 60 fps.
+
+## Result
+
+### Cause: a hard-coded atlas palette, not the fog
+
+The row model recognised the road by fixed palette nibbles (6 border,
+13 lane mark, 14 asphalt, measured on the first tracks in `HIGHRES.md` §1.4).
+A trace-only per-row rejection log (`TG2_ROAD_REJECT=<file>`, below) over the
+same 900-frame drive gave:
+
+| Track | Rows painted | Rows rejected because the seam texel is not road |
+|---|---:|---:|
+| Frankfurt (before) | 8,002 | **55,254** (seam nibble **12**) |
+| Cologne | 78,215 | 0 |
+
+Dumping the atlas rows (`TG2_ROAD_ATLAS_DUMP=<file>`) showed that every
+measured track draws **the same road art** — verge | border | asphalt | lane |
+… | lane on the seam | … | border | verge — with a different nibble set:
+
+| Atlas | verge | border | asphalt | lane mark |
+|---|---:|---:|---:|---:|
+| Cologne, Bordeaux (and the tracks of §1.4) | 15 | 6 | 14 | 13 |
+| **Frankfurt** | **14** | 6 | **13** | **12** |
+
+On Frankfurt the seam (always a lane mark) is nibble 12, which the model did
+not accept, and the verge is nibble 14, which it took for asphalt. So nearly
+every road row was declined, and those rows kept their native pixels (the
+handoff also saw the S4 actor promotion fall back there; after the fix the
+Frankfurt drive reports 5 of 8 sampled actors promoted). Bordeaux has the same
+fog bit but the standard palette, which is why it was fine.
+
+### Fix
+
+`tg2_road_asphalt()` / `tg2_road_nibble()` (`game/tg2_highres.h`) select the
+set from the row's own exterior: the nibble at the atlas row's far end
+(atlas x −256), which no road template reaches. Verge 14 → road {6, 13, 12};
+anything else → {6, 14, 13}, exactly as before, so every row of every other
+track is classified exactly as before. The same helper replaces the
+hard-coded set in the 60 fps road envelope (`road_geometry()`,
+`game/tg2_video_present.c`), the N× audit's lane classification and
+`tools/check_road_artifacts.py`. No tolerance was widened.
+
+The N× audit's hole rule also counted a coverage-blended lane edge as a
+"verge pixel inside the road": on Frankfurt, asphalt `777777` + lane
+`aeaeae` at ~50 % coverage is `939393`, nearest the fog verge `929292`.
+Only a pure pixel (no interior boundary crossing it) can now be a hole.
+That is audit-only (`GEN_ENABLE_TRACE`).
+
+### Evidence (4×, 16:9, password route, 900 frames, `--min-frames 600`)
+
+Rejection log after the fix (`build/task44/fix-*.txt`):
+
+| Track | Painted rows, standard set | Painted rows, verge-14 set | Seam-not-road rejections |
+|---|---:|---:|---:|
+| Frankfurt | 7,723 | **57,157** | **0** |
+| Cologne | 79,126 | 0 | 0 |
+| Bordeaux | 70,725 | 0 | 0 |
+
+N× road audit with NumPy available (`build/task44np/drive/*/road-artifacts-nx.json`):
+
+| Track | Result | Max geometry error | Max stripe-centre error | Violations |
+|---|---|---:|---:|---:|
+| Frankfurt | **passed** | 0.55 px | 0.50 px | 0 |
+| Cologne | passed | 0.80 px | 0.50 px | 0 |
+| Bordeaux | passed | 0.78 px | 0.50 px | 0 |
+
+Off/1× canonical hashes unchanged (`--hash-frames 60 --max-frames 400`:
+frame 60 `0x2A0B972960C5E325`, frame 300 `0x1131D937D70234FD`); all four
+execution manifests are empty in every run above, including a Frankfurt
+`--race60` smoke at 4×.
+
+Two corrections to the earlier reading:
+
+- The "road artefacts failed" line seen for every track came from running
+  `tools/check_road_artifacts.py` under a Python without NumPy: the checker
+  never ran. Run `check_highres.py` under a Python with NumPy and Pillow
+  (`build/venv`, or `uv run --no-project --with numpy --with pillow python …`).
+- The whole-picture downscale mean is not a road-fallback signal. On this
+  Mac `build/settings.ini` has `[mods.skies] enabled = 1`: the gradient is
+  painted into the N× picture but not into the 1× reference dump, so every
+  track with a gradient sky fails the 2.5 gate (Cologne 7–15, with or without
+  actors, before and after this change), while Frankfurt's flat fog does not.
+  Restricted to the rows below the sky (y ≥ 152), the same Cologne pictures
+  score 0.9–1.4 and Frankfurt 0.6–0.7. With `TG2_ACTORS=0` the Frankfurt drive
+  passes every gate (exit 0, downscale 1.53, `build/task44noact/`). The
+  per-row rejection log is the road signal; run the downscale gate with sky
+  gradients off.
+
+### Trace tools (trace builds only; no effect on pixels or hashes)
+
+- `TG2_ROAD_REJECT=<file>`: one line per built picture — frame, one code per
+  native row (`S` stale, `N` no road template, `E` no road texel, `a`..`p` the
+  seam nibble when it is not road, `B` too many runs, `P`/`Q` painted with the
+  standard / verge-14 set), then `line:terrain/road` columns per painted row.
+- `TG2_ROAD_ATLAS_DUMP=<file>`: `py` and the 512 palette indices of every
+  captured road-template row.
+
+### Not verified
+
+- Owner visual acceptance on the Germany 2 → 3 sequence at 4× and 60 fps.
+- Stockholm (47) and San Francisco (63) were not driven; the fix is
+  data-driven, so any other track with a verge-14 atlas follows the same rule.

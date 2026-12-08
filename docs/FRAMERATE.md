@@ -75,7 +75,9 @@ change. The following quantities form a road row on the audited USA ROM:
 | Atlas Y 432–511 | Panorama/background, including HUD-covered bands | Whole nearest row; horizontal scroll may interpolate |
 
 The road atlas has palette nibbles **6** (border), **13** (lane marks),
-**14** (asphalt), with palette-bank variants 22/29/30. Its ground uses
+**14** (asphalt), with palette-bank variants 22/29/30 (Frankfurt's atlas uses
+13/12 for asphalt/lane with a verge of 14; the envelope picks the set from
+the row's exterior nibble, task 44). Its ground uses
 nibbles 5/15. The implementation measures each captured template row's
 silhouette from its actual pixels rather than guessing a linear width
 formula. VSRAM is therefore not merely a vertical camera offset.

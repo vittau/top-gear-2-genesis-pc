@@ -181,6 +181,10 @@ The two members of each pair are *pixel-identical art* but carry a different
 | template 1 row 100 | attr `$01DC`, palette 14, CRAM `$444` | palette 13, CRAM `$444` |
 | template 2 row 244 | attr `$21DC`, palette 30, CRAM `$444` | palette 29, CRAM `$AAA` (white) |
 
+Not every race uses these nibbles: Frankfurt (race 22) draws the same art
+with verge 14, asphalt 13 and lane 12 (task 44); the row's exterior nibble
+selects the set (`tg2_road_asphalt()` in `game/tg2_highres.h`).
+
 So the game animates the lane markings by **choosing the palette bank per
 line** while the geometry stays identical. This is the "stripe phase" that
 `docs/FRAMERATE.md` protects: it is a discrete, per-line appearance choice, and
@@ -1372,6 +1376,14 @@ completed S3 qualification.
   mask and can be repainted. No visible failure was found in the reviewed
   pictures. An explicit layer/coverage mask belongs with S4/S5 composition;
   the downscale check bounds, but does not prove absence of, this case.
+- **Frankfurt's atlas palette fixed (task 44):** the road was recognised by
+  the fixed nibbles 6/13/14. Frankfurt draws the same art with verge 14,
+  asphalt 13 and lane 12, so almost every row was declined and stayed native.
+  The set is now chosen from each row's own exterior nibble
+  (`tg2_road_asphalt()`); every other measured track keeps 6/13/14. The audit
+  hole rule now ignores coverage blends at interior boundaries (a fog palette
+  can blend asphalt and lane into the verge colour). Evidence and the
+  per-row rejection trace: [task 44](tasks/44-frankfurt-highres.md#result).
 - **GPU/Deck cost is unverified.** The timings are local CPU development-build
   measurements, not a release or Steam Deck qualification. Default stays 1×.
 - **60 fps combined with N×** has only a short smoke/audit in the inherited
