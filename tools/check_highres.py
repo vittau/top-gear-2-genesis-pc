@@ -646,6 +646,15 @@ TRACKS = {
     'canada': dict(country=2, stage=0, note='a dry second track with its own atlas'),
     'ayers-rock': dict(country=0, stage=0, slot=1,
                        note='Australasia race 2 (index 1); stage is difficulty, not slot'),
+    # Germany slot 3: index 22, descriptor $01C8DC, the fog class (bit 3 of the
+    # race flags). Task 44: the owner saw it fall back to a native road at 4x.
+    'frankfurt': dict(country=5, stage=0, slot=2,
+                      note='Germany race 3 (index 22), fog class'),
+    'cologne': dict(country=5, stage=0, slot=1,
+                    note='Germany race 2 (index 21), clear: N x control'),
+    # The other fog-class race, to tell a Frankfurt defect from a fog-class one.
+    'bordeaux': dict(country=4, stage=0, slot=0,
+                     note='France race 1 (index 4), fog class'),
 }
 # Bounded country inventory uses each country's first race; explicit names
 # remain available for the directed actor checks above.

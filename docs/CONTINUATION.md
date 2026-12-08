@@ -49,18 +49,19 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Fog races fall back to the native road at N× — task 44** (owner report,
-  2026-12-08): after a new game with the CHEATS page at 4×, Germany 2 (Cologne)
-  played correctly and Germany 3 (**Frankfurt**) rendered native. Frankfurt is
-  index 22, one of only four races whose descriptor sets bit 3 (the **fog**
-  class: 4 Bordeaux, 22 Frankfurt, 47 Stockholm, 63 San Francisco), and S3 was
-  qualified only on Auckland, Canada and Bavaria/rain. The page writes once at
-  the race load and never touches the renderer, so it is not implicated; the
-  raster-entry hypothesis was ruled out by a raw-ROM scan (only `$2C9D`,
-  `$601E`, `$6042` exist). **Not reproduced locally yet** — the three owner
-  checks (black bands back? which track? low-res from a fresh start?) and the
-  reproduction recipe are in the task. The fix is an S3/S5 road change and is
-  **restricted to Opus, Fable or Sol**.
+- **Frankfurt (Germany 3) falls back to a native road at N× — task 44**
+  (owner report 2026-12-08, reproduced locally). After a championship started
+  with the CHEATS page at 4×, Germany 2 (Cologne) was correct and Germany 3
+  (Frankfurt) rendered native. Reproduced **without the cheat** through the
+  password route: Frankfurt's N× picture downscales to the 1× reference with a
+  mean diff of **2.2** (a native upscale) where Cologne scores 16.8 and
+  Bordeaux 15.5 (real re-rasterisation). Bordeaux is the other fog-class race
+  and is fine, so this is **Frankfurt-specific**, not the fog class and not the
+  cheat — the page only made the race reachable sooner. The 4× canvas and the
+  overscan crop are correct; the road model and the S4 actor promotion fall
+  back. Next: instrument `model_road` for Frankfurt and report the per-row
+  rejection reason (the task has the reproduction). The fix touches the N× road
+  and is **restricted to Opus, Fable or Sol**.
 - [Detailed compound poles, task 38](tasks/38-highres-poles.md): mapped, not
   implemented; preserve compound identity, height, clipping and priority.
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority
