@@ -1653,52 +1653,62 @@ those devices.
 
 ## CHEATS page (task 43, 2026-12-08)
 
-The page composes a championship state and applies it with a native rendition
-of the ROM password loader ($023B50..$023BDE). Everything below ran headless
-(SDL dummy video/audio, software renderer, `--turbo`), on the same build.
+The page composes a championship state and **arms** it; a pre-instruction hook
+at the two race loaders installs it when the game loads the next race. All runs
+below are headless (SDL dummy video/audio, software renderer, `--turbo`).
 
-**What the apply writes.** Disassembled the loader for this task; `A3` is
-`$FF8408`, so its displacements are `$FF16BE` (country `<< 2`), `$FF189E`
-(password flag), `$FF2420` (stage), `$FF1B84` and `$FF1FDC` (money),
-`$FF1B5E..$FF1B66` and `$FF1FB6..$FF1FBE` (nine bytes each: engine, wet, dry,
-gearbox, nitro, front, rear, side, paint). The page reproduces those groups and
-writes `country*4 + slot` plus the ROM descriptor from `$01B8E8 + index*4` into
-`$FF241C`, so races 2-4 are reachable (a password cannot express a slot). It
-leaves `$FF189E` alone.
+**What the install writes.** The ROM password loader ($023B50..$023BDE) was
+disassembled for this task: `A3` is `$FF8408`, so its displacements are
+`$FF16BE` (country `<< 2`), `$FF189E` (password flag), `$FF2420` (stage),
+`$FF1B84`/`$FF1FDC` (money) and `$FF1B5E..$FF1B66`/`$FF1FB6..$FF1FBE` (nine
+bytes each: engine, wet, dry, gearbox, nitro, front, rear, side, paint). The
+page reproduces those groups and writes `country*4 + slot` plus the descriptor
+from `$01B8E8 + index*4` into `$FF241C`; it leaves `$FF189E` alone.
 
-**Menu apply** (`python3 tools/cheats_probe.py`, exit 0). Germany, race 2,
-Championship, 1,023,000 for both players, parts level 3, stock red/blue:
+**Why the index needs a hook.** Static access scan (`0x92B6`, `0x9FEC`,
+`0xA018` displacements in the ROM): `$0041AA` clears the index for a new game,
+`$001EA0` advances it for the next race, `$00416E` sets it from the
+country-select, `$023B58` from a password. The top-level loop then loads a race
+two ways: `$001E58` (the player's game, `$FF23B2` non-zero) and `$001EF8`
+(the table-driven attract/demo path, which picks its own index at `$001F12`).
+Both hooks install the armed state immediately before the guest reads it and
+return 0, so the stock instruction runs and the game copies our descriptor.
 
-| Address | Written |
+**Race selection, end to end** (`python3 tools/cheats_probe.py --start`,
+`build/cheats-start/`). Armed on the title screen as Germany / race 2 /
+Championship / 1,023,000 / level 3, then the scripted route starts a race. The
+log shows `cheat installed at race load: index 21`, and once a race picture is
+presented the guest holds:
+
+| Address | Value |
 |---|---|
 | `$FF16BE` | `0015` (index 21) |
-| `$FF241C` | `0001C82E` (ROM table match) |
+| `$FF241C` | `0001C82E` (ROM descriptor) |
 | `$FF2420` | `0002` |
 | `$FF1B84` / `$FF1FDC` | `03FF` / `03FF` |
 | `$FF1B5E..$FF1B66` | `030303030303030300` |
 | `$FF1FB6..$FF1FBE` | `030303030303030301` |
-| `$FF189E` | unchanged |
 
-The generated password was `J4BZ1]PD#F%\4\V?`, identical to
-`tools/tg2_password.py` for the same fields — the C port of the salt key, the
-80-bit permutation and the 15-bit checksum matches the reference exactly. The
-page row walk, the two-press confirm and the footer
-(`APPLIED GERMANY 2 CHAMPIONSHIP`) are in `build/cheats/` (`cheats-page.png`,
-`cheats-apply-row.png`, `cheats-applied.png`).
+Every `reached_*` check is true, including the descriptor, so the race the game
+loaded is the chosen one.
 
-**Mid-race refusal** (`python3 tools/cheats_probe.py --race`, exit 0). The
-scripted route reaches a 1P race (the `picture Nx200` marker), the page is
-opened and APPLY pressed twice: every address above is unchanged before and
-after and the log has no `cheat applied` line (`build/cheats-race/`).
+**Arming during a race** (`python3 tools/cheats_probe.py --race`,
+`build/cheats-race/`). Every address above is unchanged before and after the
+apply; the log has `cheat armed` but no `installed at race load` line, so the
+running race is untouched and the install is deferred to the next load.
+
+**Codec.** The generated password for the state above was
+`J4BZ1]PD#F%\4\V?`, identical to `tools/tg2_password.py` — the C port of the
+salt key, the 80-bit permutation and the 15-bit checksum matches the reference
+exactly.
 
 **Stock picture.** `--hash-frames 60 --max-frames 400` still prints frame 60
 `0x2A0B972960C5E325` and frame 300 `0x1131D937D70234FD`.
 
-**Evidence paths.** `build/cheats/`, `build/cheats-race/` (ignored build
-trees); commands `tools/cheats_probe.py [--race]`.
+**Evidence paths.** `build/cheats/`, `build/cheats-start/`,
+`build/cheats-race/` (ignored build trees); commands
+`tools/cheats_probe.py [--start|--race]`.
 
-**Not verified.** The CONTINUE route (car setup / shop / between races). A
-fresh 1P game started from the title menu re-creates the car and moves the race
-index, so that route cannot qualify the feature: the page's help text steers
-the player to CONTINUE. Qualifying it needs the task-25 password route to park
-on the car-setup screen; the plan is in `docs/tasks/43-cheats-page.md`.
+**Not verified.** Real-controller use of the page on the Deck, and a 2P race:
+the page never writes `$FF189E`, so it follows whatever mode the game already
+has.

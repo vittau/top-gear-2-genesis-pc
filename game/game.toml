@@ -24,6 +24,21 @@ intr_stack = 0x00FFFFFE
 # tail in the discovered stock code; these resume the replaced policy blocks.
 extra = [0x000200, 0x0065F2, 0x001E18, 0x001E9D8, 0x001EBF6, 0x001E82, 0x001E1E, 0x00654C, 0x00490A]
 
+# --- CHEATS page (game/tg2_cheats.c) ----------------------------------------
+# Race load: $001E58 reads the selected race index and $001E5E copies the
+# descriptor from the ROM table $01B8E8. A pending cheat installs its state
+# here, after the setup/new-game path has re-created the car, which is the last
+# point that decides what the race loads.
+[[widescreen_site]]
+addr = 0x001E58
+kind = "game_hook"
+# The other race loader: the table-driven attract/demo path writes the index at
+# $001F12 and copies the descriptor at $001F22. Installing before its read keeps
+# a cheat honoured whichever path starts the race.
+[[widescreen_site]]
+addr = 0x001F1C
+kind = "game_hook"
+
 # --- Simultaneous music + SFX (game/tg2_audio_both.c) -----------------------
 # Audited pre-instruction sites. All are stock instruction boundaries checked
 # against the raw ROM; no generated C is edited.

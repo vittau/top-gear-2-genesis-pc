@@ -85,6 +85,11 @@ static int s_money, s_money2;          /* $1,000 units, 0..1023 */
 static int s_parts = 3, s_paint, s_paint2 = 1;
 static int s_race_live;                /* sampled by tg2_cheats_frame_pre */
 static char s_password[17];
+/* An applied cheat stays armed until the next race load. The setup and
+ * new-game paths re-create the car, so the values are re-installed at
+ * $001E58, immediately before the game reads the race index and copies the
+ * descriptor. */
+static int s_pending;
 
 /* The game's sixteen countries and its own track names (docs/tasks/43, read
  * off each race's intro panel: tools/tg2_qual_coverage.py). */
@@ -211,11 +216,10 @@ static void write_parts(unsigned base, int player, int paint)
     ram_write8(base + 8u, (unsigned)paint);
 }
 
-static int apply(void)
+/* The whole applied state, written in the loader's seven groups. */
+static void write_state(void)
 {
-    if (s_race_live) return 0;         /* never mid-race */
     int index = s_country * 4 + s_slot;
-
     ram_write16(RAM_RACE_INDEX, (unsigned)index);
     ram_write32(RAM_RACE_DESC, tg2_mem32(ROM_RACE_TABLE + (unsigned)index * 4));
     ram_write16(RAM_DIFFICULTY, (unsigned)s_difficulty);
@@ -225,9 +229,19 @@ static int apply(void)
     write_parts(RAM_PARTS_P2, 1, s_paint2);
     /* RAM_TWO_PLAYERS is intentionally untouched: the setup carousel owns
      * the 1P/2P choice (docs/tasks/43-cheats-page.md). */
+}
+
+static int apply(void)
+{
+    /* Arm first, always: the hook installs the state at the next race load,
+     * so arming during a race is safe and the menu never has to refuse.
+     * Outside a race the state is also written immediately, so the shop and
+     * the setup screens show it right away. */
+    s_pending = 1;
+    if (!s_race_live) write_state();
 
     build_password();
-    fprintf(stderr, "[tg2] cheat applied: country %d slot %d stage %d "
+    fprintf(stderr, "[tg2] cheat armed: country %d slot %d stage %d "
                     "money %d/%d parts %d password %s\n",
             s_country, s_slot, s_difficulty, s_money, s_money2, s_parts,
             s_password);
@@ -240,7 +254,7 @@ static int apply(void)
 static const char *applied_status(void)
 {
     static char text[64];
-    snprintf(text, sizeof text, "APPLIED %s %d %s",
+    snprintf(text, sizeof text, "ARMED %s %d %s",
              s_country_names[s_country], s_slot + 1,
              s_difficulty_names[s_difficulty]);
     return text;
@@ -305,10 +319,11 @@ const struct RecompRuntimeUiItem *tg2_cheats_runtime_items(size_t *count)
              "Player 2 paint choice.",
              RECOMP_RUNTIME_UI_CHOICE, s_paint_names, 8);
         item(&s_items[8], "cheats.apply", "APPLY CHEAT",
-             "Writes the chosen championship state the way the cartridge's "
-             "password loader does. Use it on the CONTINUE route (car setup "
-             "and shop, or between races); starting a new 1P game re-creates "
-             "the car. Never during a race. Press twice to apply.",
+             "Arms this state for the next race. In the menus (title, setup, "
+             "shop) it also applies at once, so the shop already shows the new "
+             "money and parts. Arming during a race changes nothing until the "
+             "next race starts. The race you pick is the one the game loads. "
+             "Press twice.",
              RECOMP_RUNTIME_UI_ACTION, NULL, 0);
         s_items_ready = 1;
     }
@@ -371,12 +386,31 @@ int tg2_cheats_runtime_action(const char *key, int confirmed,
 {
     if (!key || strcmp(key, "cheats.apply")) return 0;
     if (!confirmed) return 2;          /* engine asks for the second press */
-    if (!apply()) {
-        if (status) *status = "NOT DURING A RACE";
-        return 1;
-    }
+    apply();
     if (status) *status = applied_status();
     return 1;
+}
+
+/* Pre-instruction hooks at the two race loaders (game.toml). Returning 0 lets
+ * the stock instruction run, so this only supplies the state the guest is about
+ * to read: the next two instructions copy the descriptor for OUR index out of
+ * $01B8E8.
+ *   $001E58  the player's game: index -> d0 -> descriptor -> $FF241C
+ *   $001F1C  the attract/demo sequence, which had picked its own index at
+ *            $001F12 and copies at $001F22
+ * Both are after everything the setup and new-game paths write, so a cheat
+ * armed mid-race or on the title screen is honoured by the next race either
+ * way. */
+int tg2_cheats_hook(uint32_t pc)
+{
+    if ((pc != 0x001E58u && pc != 0x001F1Cu) || !s_pending) return 0;
+    s_pending = 0;
+    write_state();
+    fprintf(stderr, "[tg2] cheat installed at race load: index %d (country %d "
+                    "slot %d stage %d money %d/%d parts %d)\n",
+            s_country * 4 + s_slot, s_country, s_slot + 1, s_difficulty,
+            s_money, s_money2, s_parts);
+    return 0;
 }
 
 void tg2_cheats_frame_pre(int race_live)

@@ -69,6 +69,29 @@ RAM_PARTS_P2 = 0xFF1FB6
 ROM_RACE_TABLE = 0x1B8E8
 
 
+# The race route, but the first press waits 12000 guest frames so the probe can
+# open the page on the title screen, apply and close it before the route starts
+# a race. The cheat is armed, not merely written: it is installed at the race
+# load ($001E58) after the game has re-created the car.
+# The player's route, not RACE_ROUTE's demo/attract row: title -> main menu ->
+# 1P GAME (row 0) -> the game's own screens -> race. The $001E40 branch of the
+# top-level loop is the demo selector and never reads a player-chosen index, so
+# a qualification on it would prove nothing.
+START_ROUTE = """\
+WAIT 12000
+PRESS START 8
+WAIT 900
+PRESS START 8
+WAIT 1200
+PRESS START 8
+WAIT 1200
+PRESS START 8
+WAIT 1200
+PRESS START 8
+WAIT 2000
+"""
+
+
 def load_codec():
     """The Python reference codec, from the tools directory."""
     spec = importlib.util.spec_from_file_location(
@@ -226,8 +249,12 @@ def main():
     p.add_argument('--rom', type=Path, default=Path.home() / 'roms/genesis/tg2.bin')
     p.add_argument('--out', type=Path, default=ROOT / 'build/cheats')
     p.add_argument('--port', type=int, default=4470)
-    p.add_argument('--race', action='store_true',
-                   help='boot a 1P race first and prove the mid-race refusal')
+    group = p.add_mutually_exclusive_group()
+    group.add_argument('--race', action='store_true',
+                       help='boot a 1P race first and prove the mid-race refusal')
+    group.add_argument('--start', action='store_true',
+                       help='apply on the title screen, then let the scripted '
+                            'route start a race: it must load the chosen one')
     p.add_argument('--timeout', type=int, default=300)
     a = p.parse_args()
     a.exe, a.out = a.exe.resolve(), a.out.resolve()
@@ -247,10 +274,11 @@ def main():
     env.pop('APPIMAGE', None)
     argv = [str(a.exe), str(a.rom), '--no-launcher', '--port', str(a.port),
             '--turbo']
-    if a.race:
-        route = a.out / 'race.input'
-        route.write_text(RACE_ROUTE)
-        argv += ['--input-script', str(route), '--max-frames', '6000']
+    if a.race or a.start:
+        route = a.out / ('race.input' if a.race else 'start.input')
+        route.write_text(RACE_ROUTE if a.race else START_ROUTE)
+        argv += ['--input-script', str(route),
+                 '--max-frames', '6000' if a.race else '20000']
     else:
         argv += ['--max-frames', '5000']
     log_path = a.out / 'game.log'
@@ -258,7 +286,8 @@ def main():
     proc = subprocess.Popen(argv, cwd=a.exe.parent, env=env,
                             stdout=subprocess.DEVNULL, stderr=log)
     report = dict(exe=str(a.exe), race=a.race,
-                  mode='refusal' if a.race else 'apply')
+                  mode='refusal' if a.race else
+                       'start' if a.start else 'apply')
     try:
         wait_server(a.port, proc, 30)
         frame = command(a.port, 'frame_info')['current_frame']
@@ -291,11 +320,15 @@ def main():
             command(a.port, 'screenshot', path=str(a.out / 'cheats-refused.png'))
             report['before'] = before
             report['after'] = after
-            report['refused'] = before == after
+            report['armed_only'] = before == after
             log.flush()
             text = log_path.read_text(errors='replace')
-            report['log_applied'] = 'cheat applied' in text
-            ok = before == after and not report['log_applied']
+            report['log_armed'] = 'cheat armed' in text
+            report['log_installed'] = 'installed at race load' in text
+            # Arming during a race must not touch the race in progress; the
+            # install belongs to the next race load, not this one.
+            ok = before == after and report['log_armed'] \
+                and not report['log_installed']
             report['ok'] = ok
         else:
             changes = []
@@ -329,7 +362,7 @@ def main():
 
             log.flush()
             text = log_path.read_text(errors='replace')
-            match = re.search(r'cheat applied:.*password (\S+)', text)
+            match = re.search(r'cheat armed:.*password (\S+)', text)
             report['log_password'] = match.group(1) if match else None
             report['expected_password'] = want['password']
 
@@ -338,6 +371,43 @@ def main():
             checks['password'] = report['log_password'] == want['password']
             checks['two_players_untouched'] = applied['two_players'] == '0000'
             report['checks'] = checks
+
+            if a.start:
+                # Let the route press START. A race picture then proves the
+                # game loaded a race; the state must be the chosen one, not
+                # what the new-game path would have created.
+                command(a.port, 'tg2_ui', action='back')
+                time.sleep(0.3)
+                command(a.port, 'tg2_ui', action='back')
+                text_before = len(re.findall(
+                    r'picture \d+x200', log_path.read_text(errors='replace')))
+                deadline = time.monotonic() + a.timeout
+                while time.monotonic() < deadline:
+                    text = log_path.read_text(errors='replace')
+                    if len(re.findall(r'picture \d+x200', text)) > text_before:
+                        break
+                    time.sleep(0.2)
+                else:
+                    raise TimeoutError('the route never presented a race picture')
+                wait_frames(a.port, command(a.port, 'frame_info')['current_frame'], 240)
+                command(a.port, 'screenshot', path=str(a.out / 'cheats-race.png'),
+                        presented=1)
+                load = snapshot(a.port)
+                report['race_load'] = load
+                installed = 'cheat installed at race load' in \
+                    log_path.read_text(errors='replace')
+                reached = dict(
+                    installed=installed,
+                    race_index=load['race_index'] == want['race_index'],
+                    race_desc=load['race_desc'] == want['race_desc'],
+                    difficulty=load['difficulty'] == want['difficulty'],
+                    money=load['money_p1'] == want['money_p1'],
+                    money2=load['money_p2'] == want['money_p2'],
+                    parts=load['parts_p1'] == want['parts_p1'],
+                    paints=load['parts_p2'] == want['parts_p2'],
+                )
+                report['reached'] = reached
+                checks.update({'reached_' + k: v for k, v in reached.items()})
 
             report['ok'] = all(checks.values())
 

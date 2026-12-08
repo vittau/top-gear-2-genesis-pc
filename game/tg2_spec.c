@@ -127,6 +127,7 @@ static int tg2_instruction_hook(uint32_t pc)
     }
 #endif
     if (tg2_audio_hook(pc)) return 1;
+    if (tg2_cheats_hook(pc)) return 1;
     return tg2_video_hook(pc);
 }
 static void tg2_post_reset(void)

@@ -19,7 +19,7 @@ championship state and applies it at a safe point:
 | `MONEY P1`, `MONEY P2` | $0 … $1,023,000 | fields `money` / `field30` (10 bits, $1,000 units) |
 | `CAR PARTS` | Stock / Level 1 / Level 2 / Level 3 for all eight parts | fields `u32`…`u50` |
 | `PAINT P1`, `PAINT P2` | the eight stock paint choices | fields `u52` / `u54` |
-| `APPLY CHEAT` | action, second press to confirm | see below |
+| `APPLY CHEAT` | action, second press to confirm: arms the state | see below |
 
 The applied values are exactly the ones a stock password would load, and the
 page regenerates the equivalent password (kept in the log, see below) so the
@@ -92,20 +92,38 @@ carousel already owns 1P/2P and the password route resets both cars
 setting the player chose elsewhere; P2 money and paint stay available for the
 2P case.
 
-### Safe point
+### Arming, and where it takes effect
 
-Applying is refused (with a footer notice) while a race simulation is live,
-using the existing `tg2_race_tick_active()` predicate sampled every frame by
-`tg2_frame_pre`. The intended use is the menus: main menu, country select,
-the car-setup screen or between races. A mid-race apply would rewrite state a
-running race is reading.
+`APPLY CHEAT` never refuses and never touches a race in progress. It **arms**
+the draft:
+
+- **Outside a race** (title, menus, car setup, shop) the state is also written
+  immediately, so the shop and the setup screens show the new money and parts
+  at once.
+- **During a race** nothing is written; the running race is untouched.
+
+Either way the armed state is installed at the **next race load**, by a
+pre-instruction hook at the two places the game turns a race index into a race:
+
+| Site | What the stock code does |
+|---|---|
+| `$001E58` | the player's game: `d0 = $FF16BE; lsl #2; $FF241C = table[$01B8E8 + d0]` |
+| `$001F1C` | the attract/demo sequence, which picked its own index at `$001F12` and copies the descriptor at `$001F22` |
+
+Both run after everything the setup and new-game paths write (`$0041AA` clears
+the index for a new game, `$001EA0` advances it, `$00416E` sets it from the
+country-select), so the armed value wins no matter how the player reached the
+race. The hook writes the seven loader groups and returns 0, so the stock
+instruction still runs and the game copies *our* descriptor: that is what makes
+the chosen race actually load.
 
 ### UI details
 
 - `APPLY CHEAT` is an ACTION row. The engine asks for a second press
   (`Press again to confirm`) before calling the game, so a slip cannot rewrite
-  a championship. On success the footer reports what was applied
-  (`APPLIED GERMANY 2 CHAMPIONSHIP`).
+  a championship. The footer then reports the armed state
+  (`ARMED GERMANY 2 CHAMPIONSHIP`), and the row's help text says when it takes
+  effect: at once in the menus, at the next race when armed during a race.
 - The generated password goes to the log, not the footer: the shared menu's
   software bitmap font has no glyph for `\\` (nor `$`), and roughly a third of
   generated passwords contain one, so a footer rendering would silently show
@@ -138,7 +156,8 @@ grown to 32 entries. Recorded in `patches/segagenesisrecomp/README.md`.
   of `$FF16BE`, `$FF189E`, `$FF2420`, `$FF1B84`, `$FF1B5E..$FF1B66`,
   `$FF1FDC` and `$FF1FB6..$FF1FBE` matches the selected draft, and `$FF241C`
   matches the ROM descriptor for the chosen index.
-- Applying during a live race is refused and changes no guest byte.
+- Arming during a live race changes no guest byte and installs at the next
+  race load instead.
 - Menu navigation stays controller-only: the section is reachable and every
   row is visited with D-pad/A in a headless probe, with `ui_rows` inventories
   from before and after.
@@ -167,7 +186,8 @@ grown to 32 entries. Recorded in `patches/segagenesisrecomp/README.md`.
 3. `--race`: apply during a live race to prove the refusal, with the RAM
    snapshot unchanged before and after.
 4. `--hash-frames 60 --max-frames 400`: the canonical Off hashes.
-5. **Pending:** the CONTINUE route. See "State of the qualification" below.
+5. `--start`: arm on the title screen, let the route start a race, and check
+   the race loads the chosen index with the armed state.
 4. Re-run the canonical Off hashes and the family regression tool when the
    change is proposed for `main`.
 
@@ -176,29 +196,23 @@ grown to 32 entries. Recorded in `patches/segagenesisrecomp/README.md`.
 Verified, with the evidence named above:
 
 - the page reaches the guest as exactly the loader's seven groups, byte for
-  byte (`build/cheats/summary.json`, every check true);
+  byte (`build/cheats/summary.json`);
 - the C encoder reproduces `tools/tg2_password.py` exactly, including the
-  15-bit checksum (`J4BZ1]PD#F%\4\V?` for Germany/Championship/max money/level 3);
-- a mid-race apply is refused and changes no byte (`build/cheats-race/`);
+  15-bit checksum;
+- **race selection works end to end.** With Germany / race 2 /
+  Championship / 1,023,000 / level 3 armed on the title screen, the next race
+  load logs `cheat installed at race load: index 21` and the race that starts
+  holds `$FF16BE=0015`, `$FF241C=0001C82E` (the ROM descriptor for Ayers Rock's
+  successor, Germany slot 2), `$FF2420=0002`, `$FF1B84=$FF1FDC=03FF` and
+  `030303030303030300` / `...01` in the part bytes
+  (`build/cheats-start/summary.json`, every `reached_*` check true);
+- arming **during a race** changes no byte of that race and does not install
+  early — the log shows `cheat armed` but no install
+  (`build/cheats-race/summary.json`);
 - the stock Off picture is unchanged (`[FBHASH]` frame 60
   `0x2A0B972960C5E325`, frame 300 `0x1131D937D70234FD`).
 
-**Not yet verified — the intended path.** Applying the cheat and then starting a
-*fresh* 1P game from the title menu (`1P GAME` / the `START` row) ends with the
-game's own initialisation: money and the part bytes are re-created and the race
-index moves to the next country slot, so that route cannot demonstrate the
-feature. The page is meant for the **CONTINUE** route — the car setup, the
-shop, or between races — where the game reads the state instead of creating
-it. Reaching that screen deterministically is the same problem task 25 solved
-for the race selector (`tools/tg2_qual_coverage.py`: type a password, submit,
-then write `$FF16BE`/`$FF241C` on the setup screen). Qualifying it means:
-
-1. reuse that route to park on the car-setup screen;
-2. open `CHEATS`, apply Germany/Championship/max money/level 3;
-3. confirm the shop shows `$1,023,000` and the part levels, then start the
-   race and confirm the intro panel names Bavaria (index 21, descriptor
-   `$0001C82E`) and that the values survive into the race.
-
-Until that runs, the page is honest about its scope in the APPLY row's help
-text ("Use it on the CONTINUE route...; starting a new 1P game re-creates the
-car"), and `ROADMAP`/`STATUS` record the pending qualification.
+One caveat, recorded rather than hidden: `$FF189E` (1P/2P) is never written by
+the page. The game sets it from the menu when no game is live, so a cheat that
+lands in a race the game started as 2P keeps that mode; the money and part
+fields for both players are still written.

@@ -13,6 +13,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,6 +24,11 @@ struct RecompRuntimeUiItem;
 /* Sampled every frame by GameSpec.on_frame_pre. `race_live` is
  * tg2_race_tick_active(): applying is refused while a race is running. */
 void tg2_cheats_frame_pre(int race_live);
+
+/* Pre-instruction hook at $001E58 (declared in game.toml): installs a pending
+ * cheat immediately before the guest reads the race index. Returns 1 when the
+ * stock instruction must be replaced, which is never the case here. */
+int tg2_cheats_hook(uint32_t pc);
 
 /* Rows appended after the game's option rows (section "CHEATS"). */
 const struct RecompRuntimeUiItem *tg2_cheats_runtime_items(size_t *count);
