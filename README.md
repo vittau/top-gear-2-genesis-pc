@@ -60,6 +60,15 @@ macOS (Apple Silicon and Intel).
   boot marks) and sixteen at the bottom, so the race picture fills the
   window. Menus, results and split-screen keep their full picture.
 
+- **Cheats page (optional).** A **CHEATS** page in the in-game menu
+  (Esc / Back+RB) sets the country and any of the 64 races, the difficulty,
+  both players' money, all eight car parts at one level and both paint
+  colours. It arms the state instead of forcing it: on the menus the shop
+  already shows the new money and parts, and the game installs the state when
+  it loads the next race, so it can be armed in the middle of a race too and
+  never touches the race in progress. The equivalent cartridge password is
+  written to the log. Nothing changes unless the page is used.
+
 - **Quality of life.** A launcher, an in-game options menu that works with a
   controller alone, save states, rewind and fast-forward. Save and load show
   notices at the top left (for example `STATE SAVED TO SLOT 1` and
