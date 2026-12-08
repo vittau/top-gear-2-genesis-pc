@@ -49,22 +49,18 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Night races fall back to the native picture at N× (owner report,
-  2026-12-08).** After a NEW GAME with the CHEATS page, the owner raced Germany
-  race 2 (Bavaria, rain) at 4× correctly, then the next race rendered the road
-  at native resolution. The cheat is not implicated by construction (it writes
-  once at the race load and never touches the renderer), and the likely cause is
-  the S3 race qualifier: `tg2_race_picture()` (`game/tg2_race.h`) admits only the
-  raster entries `$2C9D`, `$601E` and `$6042` at `$FFF9FE`, and the same test
-  drives `tg2v_crop_race_ok`, so a rejected frame also loses Hide overscan. Night
-  races install a different per-line palette raster — S3 was only qualified on
-  Auckland, Canada and Bavaria/rain, and the Ayers Rock audit (a night race)
-  still fails (task 41). **Not reproduced locally yet.** Next session: confirm
-  on the owner's machine that (a) the black bands returned in the low-res race,
-  (b) the track was a night one (Ayers Rock, Athens, Las Vegas, or Germany slot
-  3), (c) the same race is low-res when armed directly from a fresh start. If
-  confirmed, the fix is an S3/S5 road change and is **restricted to Opus, Fable
-  or Sol** (`AGENTS.md`); write the task before implementing.
+- **Fog races fall back to the native road at N× — task 44** (owner report,
+  2026-12-08): after a new game with the CHEATS page at 4×, Germany 2 (Cologne)
+  played correctly and Germany 3 (**Frankfurt**) rendered native. Frankfurt is
+  index 22, one of only four races whose descriptor sets bit 3 (the **fog**
+  class: 4 Bordeaux, 22 Frankfurt, 47 Stockholm, 63 San Francisco), and S3 was
+  qualified only on Auckland, Canada and Bavaria/rain. The page writes once at
+  the race load and never touches the renderer, so it is not implicated; the
+  raster-entry hypothesis was ruled out by a raw-ROM scan (only `$2C9D`,
+  `$601E`, `$6042` exist). **Not reproduced locally yet** — the three owner
+  checks (black bands back? which track? low-res from a fresh start?) and the
+  reproduction recipe are in the task. The fix is an S3/S5 road change and is
+  **restricted to Opus, Fable or Sol**.
 - [Detailed compound poles, task 38](tasks/38-highres-poles.md): mapped, not
   implemented; preserve compound identity, height, clipping and priority.
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority

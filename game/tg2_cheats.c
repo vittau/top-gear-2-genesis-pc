@@ -18,6 +18,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 /* ── Guest addresses (docs/RAM_MAP.md, loader $023B50) ───────────────────── */
 enum {
@@ -420,11 +421,61 @@ void tg2_cheats_frame_pre(int race_live)
 }
 
 /* ── Diagnostics (GEN_ENABLE_TRACE builds) ───────────────────────────────── */
+/* Small JSON helpers: the probe arms a state without opening the menu, which
+ * is what makes renderer reproductions deterministic (no menu swallowing the
+ * scripted pad presses). */
+static int json_int(const char *json, const char *key, int fallback)
+{
+    if (!json) return fallback;
+    char pattern[48];
+    snprintf(pattern, sizeof pattern, "\"%s\"", key);
+    const char *p = strstr(json, pattern);
+    if (!p || !(p = strchr(p, ':'))) return fallback;
+    return (int)strtol(p + 1, NULL, 10);
+}
+static int json_word(const char *json, const char *key, char *out, size_t size)
+{
+    if (!json || !out || size < 2) return 0;
+    char pattern[48];
+    snprintf(pattern, sizeof pattern, "\"%s\"", key);
+    const char *p = strstr(json, pattern);
+    if (!p || !(p = strchr(p, ':'))) return 0;
+    ++p;
+    while (*p == ' ' || *p == '\t' || *p == '"') ++p;
+    size_t n = 0;
+    while (*p && *p != '"' && n + 1 < size) out[n++] = *p++;
+    out[n] = '\0';
+    return n != 0;
+}
+
 void tg2_cheats_command(int id, const char *json)
 {
-    (void)json;
+    char action[24] = "";
+    json_word(json, "action", action, sizeof action);
+    if (!strcmp(action, "arm")) {
+        /* Trace-only reproduction hook: the same path APPLY CHEAT takes. */
+        s_country = json_int(json, "country", s_country);
+        s_slot = json_int(json, "slot", s_slot);
+        s_difficulty = json_int(json, "stage", s_difficulty);
+        s_money = json_int(json, "money", s_money);
+        s_money2 = json_int(json, "money2", s_money2);
+        s_parts = json_int(json, "parts", s_parts);
+        s_paint = json_int(json, "paint", s_paint);
+        s_paint2 = json_int(json, "paint2", s_paint2);
+        refresh_slots();
+        apply();
+    }
     build_password();
     int index = s_country * 4 + s_slot;
+    /* The password alphabet contains '\\' and the JSON reply needs it escaped. */
+    char escaped[sizeof s_password * 2 + 1];
+    size_t n = 0;
+    for (size_t i = 0; s_password[i] && n + 2 < sizeof escaped; ++i) {
+        if (s_password[i] == '\\' || s_password[i] == '"')
+            escaped[n++] = '\\';
+        escaped[n++] = s_password[i];
+    }
+    escaped[n] = '\0';
     char out[512];
     snprintf(out, sizeof out,
              "{\"id\":%d,\"ok\":true,\"country\":%d,\"slot\":%d,"
@@ -433,6 +484,6 @@ void tg2_cheats_command(int id, const char *json)
              "\"descriptor\":%u,\"password\":\"%s\"}",
              id, s_country, s_slot, s_difficulty, s_money, s_money2, s_parts,
              s_paint, s_paint2, s_race_live, index,
-             tg2_mem32(ROM_RACE_TABLE + (unsigned)index * 4), s_password);
+             tg2_mem32(ROM_RACE_TABLE + (unsigned)index * 4), escaped);
     cmd_send_response(out);
 }
