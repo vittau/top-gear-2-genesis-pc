@@ -256,6 +256,8 @@ def main():
                        help='apply on the title screen, then let the scripted '
                             'route start a race: it must load the chosen one')
     p.add_argument('--timeout', type=int, default=300)
+    p.add_argument('--country', type=int, default=5, help='draft country (0-15)')
+    p.add_argument('--slot', type=int, default=1, help='draft race slot (0-3)')
     a = p.parse_args()
     a.exe, a.out = a.exe.resolve(), a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -334,7 +336,7 @@ def main():
             changes = []
             # Germany (5), race 2 (Bavaria), Championship, max money, all
             # parts at level 3, stock red/blue paints.
-            for label, presses in (('Country', 5), ('Race', 1),
+            for label, presses in (('Country', a.country), ('Race', a.slot),
                                    ('Difficulty', 2), ('Money P1', 5),
                                    ('Money P2', 5), ('Car parts', 0)):
                 was, now = step_row(a.port, label, presses)
@@ -354,7 +356,7 @@ def main():
                     presented=1)
 
             applied = snapshot(a.port)
-            want = expected_state(codec, rom, country=5, slot=1, stage=2,
+            want = expected_state(codec, rom, country=a.country, slot=a.slot, stage=2,
                                   money=1023, money2=1023, parts=3, paint=0,
                                   paint2=1)
             report['applied'] = applied
