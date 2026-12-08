@@ -32,10 +32,13 @@ def load(path):
 
 def features(pixels, origin):
     nib = pixels & 15
-    road = (nib == 6) | (nib == 13) | (nib == 14)
+    # Border 6, asphalt/lane 14/13, or 13/12 when the verge (the strip's far
+    # end, outside every road) is 14 (Frankfurt; tg2_highres.h).
+    asphalt = np.where(nib[..., :1] == 14, 13, 14)
+    road = (nib == 6) | (nib == asphalt) | (nib == asphalt - 1)
     left = road.argmax(axis=-1) + origin
     right = road.shape[-1] - 1 - road[..., ::-1].argmax(axis=-1) + origin
-    stripes = nib == 13
+    stripes = nib == asphalt - 1
     count = stripes[..., 0].astype(int) + ((~stripes[..., :-1]) & stripes[..., 1:]).sum(axis=-1)
     return left, right, count, road.any(axis=-1)
 

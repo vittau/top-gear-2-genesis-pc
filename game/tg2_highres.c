@@ -153,13 +153,6 @@ static unsigned s_build_frames;
  * ones docs/HIGHRES.md §1.4 measured and tg2_video.c draws. */
 static int tile_count(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
 
-
-/* Road silhouette palette nibbles, measured in docs/HIGHRES.md §1.4:
- * 6 = border, 13 = lane mark, 14 = asphalt. */
-static int road_texel(unsigned nibble) {
-    return nibble == 6 || nibble == 13 || nibble == 14;
-}
-
 /* One atlas row as the builder needs it: the run-length list of the 512 texels
  * the row can show (atlas x -256..255, tg2_video's road_x() domain), taken from
  * the very VDP snapshot the row was rendered with. A 60 fps synthesized row is
@@ -172,8 +165,16 @@ typedef struct {
     short start[ROAD_MAX_RUNS + 1];
     unsigned char index[ROAD_MAX_RUNS];
     unsigned char count, first, last, valid;
+    unsigned char asphalt;              /* asphalt nibble; lane = asphalt - 1 */
 } RoadRuns;
 static RoadRuns s_runs[TG2_HIGHRES_ROWS];
+#ifdef GEN_ENABLE_TRACE
+/* Trace-only rejection reason per captured row (TG2_ROAD_REJECT). */
+static char s_reject[TG2_HIGHRES_ROWS];
+#define ROAD_REJECT(line, c) (s_reject[line] = (c))
+#else
+#define ROAD_REJECT(line, c) ((void)0)
+#endif
 
 /* Decode the atlas row tile by tile (64 name-table reads instead of 512). */
 static void atlas_row(const GVDP *v, const Tg2RowState *r, int py,
@@ -198,39 +199,68 @@ static void atlas_row(const GVDP *v, const Tg2RowState *r, int py,
 }
 
 /* Build the row's runs and its road silhouette. Returns 0 when the row shows
- * no road. The road always covers the seam (atlas x 0); a row whose seam texel
- * is not road supplies palette banks but is not redrawn (runs->valid stays 0). */
+ * no road. The road always covers the seam (atlas x 0, a lane mark in every
+ * measured atlas); a row whose seam texel is not road supplies palette banks
+ * but is not redrawn (runs->valid stays 0). The row's own exterior selects
+ * which nibbles are road (tg2_road_asphalt). */
 static int road_runs(const GVDP *v, const Tg2RowState *r, int py, RoadRuns *runs,
-                     unsigned char *bank) {
+                     unsigned char *bank, int line) {
+    (void)line;
     unsigned char texel[512];
     atlas_row(v, r, py, texel);
+#ifdef GEN_ENABLE_TRACE
+    {   /* TG2_ROAD_ATLAS_DUMP=<path>: "py" and the row's 512 palette indices
+         * (hex), for every road-template row captured. Trace only. */
+        static FILE *dump;
+        static int checked;
+        if (!checked) {
+            checked = 1;
+            const char *path = getenv("TG2_ROAD_ATLAS_DUMP");
+            if (path && *path) dump = fopen(path, "w");
+        }
+        if (dump) {
+            fprintf(dump, "%d ", py);
+            for (int x = 0; x < 512; ++x) fprintf(dump, "%02x", texel[x]);
+            fputc('\n', dump);
+        }
+    }
+#endif
     runs->count = runs->first = runs->last = runs->valid = 0;
+    unsigned asphalt = tg2_road_asphalt(texel[0] & 15);
+    runs->asphalt = (unsigned char)asphalt;
     int l = 0, rr = 0, found = 0;
-    if (road_texel(texel[256] & 15)) {
-        for (l = 0; l > -256 && road_texel(texel[256 + l - 1] & 15); --l) {}
-        for (rr = 0; rr < 255 && road_texel(texel[256 + rr + 1] & 15); ++rr) {}
+    if (tg2_road_nibble(texel[256] & 15, asphalt)) {
+        for (l = 0; l > -256 && tg2_road_nibble(texel[256 + l - 1] & 15, asphalt); --l) {}
+        for (rr = 0; rr < 255 && tg2_road_nibble(texel[256 + rr + 1] & 15, asphalt); ++rr) {}
         found = 2;
     } else {
         for (int x = -256; x < 256; ++x)
-            if (road_texel(texel[256 + x] & 15)) {
+            if (tg2_road_nibble(texel[256 + x] & 15, asphalt)) {
                 if (!found) l = x;
                 rr = x;
                 found = 1;
             }
     }
-    if (!found)
+    if (!found) {
+        ROAD_REJECT(line, 'E');             /* no road texel in the row */
         return 0;
+    }
     bank[0] = (unsigned char)((texel[256 + l] >> 4) & 1);
     bank[1] = (unsigned char)((texel[256 + rr] >> 4) & 1);
-    if (found != 2)
+    if (found != 2) {
+        /* seam texel is not road: 'a'+its nibble (a = backdrop) */
+        ROAD_REJECT(line, 'a' + (texel[256] & 15));
         return 1;
+    }
     int count = 0;
     for (int x = -256; x < 256; ++x) {
         /* The silhouette edges always start a run, so runs first..last are
          * exactly the road. */
         if (x == -256 || texel[256 + x] != texel[255 + x] || x == l || x == rr + 1) {
-            if (count == ROAD_MAX_RUNS)
+            if (count == ROAD_MAX_RUNS) {
+                ROAD_REJECT(line, 'B');
                 return 1;                   /* too busy to model: stay nearest */
+            }
             runs->start[count] = (short)x;
             runs->index[count] = texel[256 + x];
             if (x == l) runs->first = (unsigned char)count;
@@ -294,6 +324,7 @@ void tg2_highres_capture_row(const GVDP *v, int line, int ha, int hb) {
     unsigned char flags = 0;
     short k = -1;
     s_runs[line].valid = 0;
+    ROAD_REJECT(line, 'N');                 /* no road template at this py */
     if (py < 288) {                       /* templates 1/2: width 4 + 2k   */
         k = (short)(py < 144 ? py : py - 144);
         flags |= TG2_ROW_ROAD;
@@ -305,7 +336,8 @@ void tg2_highres_capture_row(const GVDP *v, int line, int ha, int hb) {
     if (flags & TG2_ROW_ROAD) {
         /* The second member of each authored pair carries the palette-bank
          * bit (lane-mark phase). Measured from the live name table. */
-        if (!road_runs(v, r, py, &s_runs[line], r->bank)) {
+        ROAD_REJECT(line, 'r');
+        if (!road_runs(v, r, py, &s_runs[line], r->bank, line)) {
             flags &= (unsigned char)~TG2_ROW_ROAD;
         }
     }
@@ -535,10 +567,10 @@ static void nx_measure(NxAuditRow *a, const RoadRuns *runs, const uint32_t *colo
     for (int i = 0; i < runs->count; ++i) {
         int road = i >= runs->first && i <= runs->last;
         kind[i] = (unsigned char)road;
-        if (road && (runs->index[i] & 15) == 13) {
+        if (road && (runs->index[i] & 15) == runs->asphalt - 1u) {
             int visible = 1;
             for (int j = runs->first; j <= runs->last; ++j)
-                if ((runs->index[j] & 15) == 14 && colour[j] == colour[i]) visible = 0;
+                if ((runs->index[j] & 15) == runs->asphalt && colour[j] == colour[i]) visible = 0;
             if (visible) kind[i] = 2;
         }
         if (road) {
@@ -637,6 +669,16 @@ static void nx_measure(NxAuditRow *a, const RoadRuns *runs, const uint32_t *colo
                     }
                 }
             }
+            /* An interior boundary crossing this output pixel blends two road
+             * runs. With a fog palette the blend can sit nearest the verge
+             * colour (task 44, Frankfurt: asphalt 777777 + lane aeaeae ~
+             * verge 929292), so only a pure pixel inside the road is a hole. */
+            if (!kd)
+                for (int i = runs->first + 1; i <= runs->last; ++i)
+                    if (boundaries[i] * scale > x && boundaries[i] * scale < x + 1) {
+                        kd = 1;
+                        break;
+                    }
             if (kd == 2 && lane_begin < 0) lane_begin = x;
             if (kd != 2 && lane_begin >= 0) {
                 if (lane_seen < lane_count) {
@@ -988,6 +1030,24 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
      * reading native row `src` is never overwritten by the rows above it. */
     static uint32_t s_src_row[4096];
     static RowPlan plan;
+#ifdef GEN_ENABLE_TRACE
+    /* TG2_ROAD_REJECT=<path>: one line per built picture, one code per
+     * native row: S stale capture, N no road template, E no road texel,
+     * a..p the seam texel's nibble when it is not road, B too many runs,
+     * P painted (Q painted from the verge-14 atlas). Painted rows then list
+     * "line:terrain/road" columns inside the native window. Trace only. */
+    static FILE *reject;
+    static int reject_checked;
+    if (!reject_checked) {
+        reject_checked = 1;
+        const char *path = getenv("TG2_ROAD_REJECT");
+        if (path && *path) reject = fopen(path, "w");
+    }
+    char reject_codes[TG2_HIGHRES_ROWS + 1];
+    static char reject_terrain[TG2_HIGHRES_ROWS * 24];
+    int reject_len = 0;
+    reject_terrain[0] = 0;
+#endif
     for (int src = native_h - 1; src >= 0; --src) {
         const uint32_t *native = pixels + (size_t)src * stride;
         memcpy(s_src_row, native, (size_t)width * sizeof *s_src_row);
@@ -996,6 +1056,23 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
             plan_row(src, &plan);
             build_terrain(src, &plan, origin, native_w, w1, scale, s_src_row);
         }
+#ifdef GEN_ENABLE_TRACE
+        if (reject) {
+            char c = s_row_serial[src] != s_serial ? 'S' :
+                     road ? (s_runs[src].asphalt == 14 ? 'P' : 'Q') : s_reject[src];
+            reject_codes[src] = c ? c : '?';
+            if (road) {
+                int lo = (int)floor(s_road[src].fit_l), hi = (int)ceil(s_road[src].fit_r);
+                if (lo < origin) lo = origin;
+                if (hi > origin + native_w) hi = origin + native_w;
+                int total = 0, ok = 0;
+                for (int u = lo; u < hi; ++u) { ++total; ok += s_terrain[u]; }
+                reject_len += snprintf(reject_terrain + reject_len,
+                                       sizeof reject_terrain - (size_t)reject_len,
+                                       " %d:%d/%d", src, ok, total);
+            }
+        }
+#endif
         for (int j = 0; j < scale; ++j) {
             uint32_t *row = pixels + (size_t)(src * scale + j) * stride;
             /* Vertical nearest expansion first. The road pass then repaints
@@ -1006,6 +1083,12 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
                 paint_road_row(src, j, scale, w1, native_w, &plan, row, s_src_row, filtered);
         }
     }
+#ifdef GEN_ENABLE_TRACE
+    if (reject) {
+        reject_codes[native_h] = 0;
+        fprintf(reject, "%llu %s%s\n", (unsigned long long)frame, reject_codes, reject_terrain);
+    }
+#endif
     tg2_sky_paint(pixels, stride, width, scale, first);
     if (filtered && tg2_sky_enabled())
         for (int y=0;y<native_h;++y)

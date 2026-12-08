@@ -8,17 +8,20 @@
  * They are never passed to the bus, scheduler or serialized machine state. */
 
 
-/* Atlas palette nibbles: 6 = border, 13 = lane marks, 14 = asphalt.
- * Banks 0/1 and the four row ranges encode discrete stripe/ground phases.
- * Measure the authored silhouette instead of interpolating atlas addresses. */
+/* Atlas palette nibbles: border 6, asphalt/lane 14/13, or 13/12 when the
+ * verge is 14 (tg2_road_asphalt, tg2_highres.h). Banks 0/1 and the four row
+ * ranges encode discrete stripe/ground phases. Measure the authored
+ * silhouette instead of interpolating atlas addresses. */
 static RoadGeometry road_geometry(const GVDP *v, int line) {
     RoadGeometry result = {256, -257, 0};
     unsigned py = (line + v->vsram[1]) & 511;
     if (py >= 432) return result; /* ground separator/panorama, not a road template */
     unsigned base = (v->reg[4] & 7) << 13;
+    unsigned attr;
+    unsigned asphalt = tg2_road_asphalt(tg2v_pixel(v, base, -256, py, &attr) & 15);
     for (int x = -256; x < 256; ++x) {
-        unsigned attr, nib = tg2v_pixel(v, base, x, py, &attr) & 15;
-        if (nib == 6 || nib == 13 || nib == 14) {
+        unsigned nib = tg2v_pixel(v, base, x, py, &attr) & 15;
+        if (tg2_road_nibble(nib, asphalt)) {
             if (x < result.left) result.left = x;
             result.right = x;
             result.valid = 1;

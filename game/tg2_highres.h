@@ -70,6 +70,19 @@ typedef struct Tg2RowState {
 
 #define TG2_HIGHRES_ROWS 224
 
+/* Road atlas palette nibbles (docs/HIGHRES.md §1.4). Every measured atlas
+ * draws the same art: verge | border 6 | asphalt | lane mark ... | border 6 |
+ * verge, with a lane mark on the seam. Most races use verge 15, asphalt 14,
+ * lane 13; Frankfurt's atlas (task 44) uses verge 14, asphalt 13, lane 12.
+ * `exterior` is the nibble at the atlas row's far ends, which no road
+ * template reaches; it selects the variant. */
+static inline unsigned tg2_road_asphalt(unsigned exterior) {
+    return exterior == 14 ? 13u : 14u;
+}
+static inline int tg2_road_nibble(unsigned nibble, unsigned asphalt) {
+    return nibble == 6 || nibble == asphalt || nibble == asphalt - 1;
+}
+
 /* Clear every capture buffer and cost counter (reset / state load). */
 void tg2_highres_reset(void);
 
