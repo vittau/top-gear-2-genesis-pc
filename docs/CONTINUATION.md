@@ -4,10 +4,16 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.5.0**, tagged at `09e3311` and published on
-2026-11-16 ([release notes](../release/v0.5.0.md), CI run 43895258840, all
-three platforms green). It adds the optional **SKY GRADIENTS** mod (task 42,
-default OFF) to v0.4.0.
+The latest public release is **v0.6.0**, tagged at `1852a9b` and published on
+2026-12-08 ([release notes](../release/v0.6.0.md), CI run 48075088827, all
+three platforms green). It adds the **CHEATS** page (task 43) to v0.5.0: country,
+any of the 64 races, difficulty, money, all parts at one level and both paints,
+armed rather than forced and installed by the game at the next race load
+(`$001E58` and `$001F1C`), with the equivalent password in the log.
+
+v0.5.0 was tagged at `09e3311` and published on 2026-11-16
+([release notes](../release/v0.5.0.md), CI run 43895258840, all three platforms
+green); it added the optional **SKY GRADIENTS** mod (task 42, default OFF).
 
 v0.4.0 was tagged at `999d641` and published on
 2026-11-12 ([release notes](../release/v0.4.0.md), CI run 43313690404, all
