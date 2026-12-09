@@ -1,6 +1,6 @@
 # Task 38: detailed compound poles at N×
 
-**Status: implemented on `main` (2026-12-08), awaiting the owner's visual check.**
+**Status: done; owner accepted the poles on 2026-12-08 ("Ficou bom o poste", after the smoothness fix in `cd4bd79`).**
 See [Implementation](#implementation-2026-12-08) at the end. The owner highlighted the visible
 detail mismatch in S4 review picture `05-pole-rain`: the cars/scenery are
 promoted while poles still use their authored native bands. Keep this as an
@@ -131,6 +131,14 @@ Canada baseline with `TG2_ACTOR_POLES=0` fails it on all 10 pictures too
 (sky gradients on in this Mac's `build/settings.ini`, see task 44).
 `tools/regression.py --uncapped` passes unchanged (1×).
 
-Not verified: owner visual check; widths follow the approved continuous
+Owner check: accepted on Las Vegas after the smoothness fix. Widths follow the approved continuous
 size, so a near pole is drawn at its projected width (thinner than the
 frozen native level-0 art), as for every other promoted actor.
+
+## Related fix found in the owner's test: start/finish banner (2026-12-08)
+
+The red start/finish banner (`$8A`) crossed the whole widescreen picture
+when it was near, past its poles. Fixed in `25f142c`; see
+[WIDESCREEN.md](../WIDESCREEN.md), plane A. The owner accepted it ("Sim,
+normal agora"). The banner is plane-A raster art, not a sprite, so it is not
+an N× actor.

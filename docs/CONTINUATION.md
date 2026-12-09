@@ -64,8 +64,13 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   2026-12-08). Synthesized 60 fps rows re-take the stripe phase at the
   interpolated view position with the game's own emitter rule (player 1's
   emitter `$0079D6`); details in [task 45](tasks/45-race60-road-motion.md).
-- [Detailed compound poles, task 38](tasks/38-highres-poles.md): mapped, not
-  implemented; preserve compound identity, height, clipping and priority.
+- **Detailed compound poles — task 38: done** (`79bcd10`, `cd4bd79`, owner
+  accepted on 2026-12-08). Poles `$83/$84/$BD` are one N× actor drawn from
+  head/shaft model 0 with the game's stacking, steady at 30 and 60 fps.
+  Found while testing it: the start/finish banner crossed the widescreen
+  margins; it now ends at its poles (`25f142c`, accepted). Still native at N×:
+  `$82`, `$FC/$FD` (Japan), `$F8/$F9`. See
+  [task 38](tasks/38-highres-poles.md).
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority
   checker-versus-renderer diagnosis, not fixed. Stage 2 is **daytime**, not
   night. The owner found the road visually correct; the audit also fails with
