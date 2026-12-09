@@ -302,10 +302,24 @@ static int model_has(const Tg2ActorSet *set, unsigned first, unsigned count, int
     }
     return 0;
 }
+/* A piece of a model, wherever it is. */
+static int model_piece(const Tg2ActorSet *set, unsigned first, unsigned count, unsigned attr, unsigned size) {
+    for (unsigned k = 0; k < count; ++k)
+        if (attr == set->pieces[first + k].attr && size == set->pieces[first + k].size) return 1;
+    return 0;
+}
 int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
                               int x, int y, unsigned attr, unsigned size) {
     if (!a->compound)
         return model_has(set, a->guest_first, a->guest_count, a->gx, a->gy, x, y, attr, size);
+    if (a->mixed)
+        /* A synthesized picture interpolates every native piece on its own,
+         * pairing it with the nearest like piece of the next picture: when
+         * the shaft loses a segment, the spare one may pair with another
+         * pole's and land off the column. The piece was emitted for this
+         * pole, which is painted whole: only its art must be the pole's. */
+        return model_piece(set, a->shaft_guest_first, a->shaft_guest_count, attr, size) ||
+               model_piece(set, a->guest_first, a->guest_count, attr, size);
     int segment = (int16_t)tg2_mem16(0x10AA4 + 2u * a->level);
     int d = a->gy, top = a->gy - ((a->scale >> 4) + 2) - 1;
     if (!segment)
@@ -433,6 +447,8 @@ typedef struct {
 typedef struct {
     Tg2Actor actor;
     int art, promoted;
+    int head;            /* compound pole: head art layered over `art` (-1) */
+    double head_dy;      /* its base, model-0 texels above the anchor       */
     float size, stepped_size;
     int continuous_size;
     unsigned native_blocked, pole_blocked, pole_overpaint;
@@ -500,42 +516,33 @@ static int raster_model(const GVDP *v, unsigned first, unsigned count) {
  * base one segment above the top. The top is the game's own height,
  * scale/16 + 3 native pixels, with the depth table interpolated half a row
  * nearer (Tg2Actor.height_scale: the middle of the guest's per-row steps),
- * divided by the drawn size so the pole keeps its native height on average
- * while it grows smoothly. */
-static int pole_art(int head, int shaft, double scale, double size) {
+ * divided by the drawn size so the pole keeps its native height on average.
+ * The top is not rounded: the head is painted as its own layer at a
+ * fractional offset (*head_dy), so the pole grows smoothly. Returns the
+ * shaft composite, whose segments sit on whole segment multiples. */
+static int pole_art(int shaft, double scale, double size, double *head_dy) {
     if (size <= 0 || scale <= 0 || art_count == TG2_MAX_ACTORS * 2) return -1;
-    const Art *h = &art_cache[head], *s = &art_cache[shaft];
+    const Art *s = &art_cache[shaft];
     int segment = (int)tg2_mem16(0x10AA4);
-    int top = -(int)floor((scale / 16.0 + 3.0) / size + 0.5);
+    double top = -(scale / 16.0 + 3.0) / size;
     if (segment <= 0 || top > -1) return -1;
-    int bases[64], count = 0, d = 0, head_base;
-    for (;;) {
-        if (d - segment > top && count < 64) { bases[count++] = d; d -= segment; }
-        else { head_base = top + segment; break; }
-    }
-    int x0 = h->x0 < s->x0 ? h->x0 : s->x0;
-    int x1 = h->x0 + h->w > s->x0 + s->w ? h->x0 + h->w : s->x0 + s->w;
-    int y0 = head_base + h->y0, y1 = head_base + h->y0 + h->h;
-    for (int i = 0; i < count; ++i) {
-        if (bases[i] + s->y0 < y0) y0 = bases[i] + s->y0;
-        if (bases[i] + s->y0 + s->h > y1) y1 = bases[i] + s->y0 + s->h;
-    }
-    int w = x1 - x0, hgt = y1 - y0;
-    if (w <= 0 || hgt <= 0 || w > 256 || hgt > 1024) return -1;
+    int count = 0;
+    while (-count * segment - segment > top && count < 64) ++count;
+    *head_dy = top + segment;
+    if (!count) return -2;                       /* the head alone */
+    int y0 = -(count - 1) * segment + s->y0, y1 = s->y0 + s->h, w = s->w, hgt = y1 - y0;
+    if (w <= 0 || hgt <= 0 || hgt > 2048) return -1;
     unsigned char *texels = calloc((size_t)w, (size_t)hgt);
     if (!texels) return -1;
-    /* Segments first, the head last: it is emitted last, so it takes the
-     * lower SAT slot and wins where they overlap. */
-    for (int i = 0; i <= count; ++i) {
-        const Art *a = i < count ? s : h;
-        int base = i < count ? bases[i] : head_base;
-        for (int y = 0; y < a->h; ++y) for (int x = 0; x < a->w; ++x) {
-            unsigned char t = a->texels[y * a->w + x];
-            if (t) texels[(base + a->y0 + y - y0) * w + (a->x0 + x - x0)] = t;
+    for (int i = 0; i < count; ++i) {
+        int base = -i * segment;
+        for (int y = 0; y < s->h; ++y) for (int x = 0; x < w; ++x) {
+            unsigned char t = s->texels[y * w + x];
+            if (t) texels[(base + s->y0 + y - y0) * w + x] = t;
         }
     }
     /* count = ~0: never mistaken for a captured model by raster_model(). */
-    art_cache[art_count] = (Art){0, ~0u, x0, y0, w, hgt, texels};
+    art_cache[art_count] = (Art){0, ~0u, s->x0, y0, w, hgt, texels};
     return (int)art_count++;
 }
 /* Owner-approved continuous sizing is the N x default. The old authored
@@ -560,17 +567,20 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
         Tg2Actor *a=&p->actor;
         int guest=raster_model(v,a->guest_first,a->guest_count), model=raster_model(v,a->model_first,a->model_count);
         if (guest<0) continue;
+        p->head=-1;
         if (a->compound) {
-            int shaft=raster_model(v,a->shaft_first,a->shaft_count);
-            model=model<0 || shaft<0 ? -1 : pole_art(model,shaft,a->height_scale,a->continuous);
-            if (model<0) continue;                 /* stays native */
+            int shaft=raster_model(v,a->shaft_first,a->shaft_count), body=-1;
+            if (model>=0 && shaft>=0) body=pole_art(shaft,a->height_scale,a->continuous,&p->head_dy);
+            if (body==-1) continue;                /* stays native */
+            p->head=model;
+            if (body>=0) model=body;               /* else the head alone */
         }
         if (model<0) { model=guest; a->fallback=3; }
         Art *g=&art_cache[guest], *m=&art_cache[model];
         p->guest_box[0]=a->gx+g->x0; p->guest_box[1]=a->gy+g->y0;
         p->guest_box[2]=p->guest_box[0]+g->w; p->guest_box[3]=p->guest_box[1]+g->h;
         p->size=m->w>=m->h ? (float)g->w/m->w : (float)g->h/m->h;
-        if (a->compound) p->size=(float)g->w/m->w; /* the head's width ladder */
+        if (a->compound) p->size=(float)g->w/art_cache[p->head].w; /* the head's ladder */
         if (p->size>1 && !a->compound) { model=guest; p->size=1; a->fallback=4; }
         if (model==guest) a->model=a->guest_model;
         p->stepped_size=p->size;
@@ -582,10 +592,13 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
             p->guest_palettes|=1u<<((g->texels[n]>>4)&3);
             p->guest_priorities|=1u<<(g->texels[n]>>7);
         }
-        m=&art_cache[model];
-        for (int n=0;n<m->w*m->h;++n) if (m->texels[n]) {
-            p->palettes |= 1u<<((m->texels[n]>>4)&3);
-            p->priorities |= 1u<<(m->texels[n]>>7);
+        for (int layer=0;layer<2;++layer) {
+            if (layer && p->head<0) break;
+            m=&art_cache[layer?p->head:model];
+            for (int n=0;n<m->w*m->h;++n) if (m->texels[n]) {
+                p->palettes |= 1u<<((m->texels[n]>>4)&3);
+                p->priorities |= 1u<<(m->texels[n]>>7);
+            }
         }
     }
 }
@@ -613,7 +626,7 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
         const char *path=getenv("TG2_ACTOR_TRACE"); trace_checked=1;
         if(path && *path) {
             trace=fopen(path,"w");
-            if(trace) fprintf(trace,"frame,index,record,kind,car,level,model,path,x,y,lateral,depth,guest_scale,scale4,projection,size,promoted,fallback,pixels,identity,object\n");
+            if(trace) fprintf(trace,"frame,index,record,kind,car,level,model,path,x,y,lateral,depth,guest_scale,scale4,projection,size,promoted,fallback,pixels,identity,object,head_top,ground\n");
         }
     }
 #endif
@@ -637,12 +650,20 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
         double error=fmax(fabs(floor(a->x)-a->gx),fabs(floor(a->y)-a->gy));
         if(error>totals.floor_error)totals.floor_error=error;
 #endif
-        const Art *m=&art_cache[p->art];
+        const Art *m=&art_cache[p->art], *h=p->head>=0?&art_cache[p->head]:NULL;
         double k=p->size*c->scale, ax=(a->x+c->origin)*c->scale, ay=a->y*c->scale;
         p->drawn_x=ax;p->drawn_y=ay;p->draw_origin=c->origin;p->draw_scale=c->scale;
         double radius=fmax(1,1/k)*0.5;
-        int x0=(int)floor(ax+(m->x0-radius)*k), x1=(int)ceil(ax+(m->x0+m->w+radius)*k);
-        int y0=(int)floor(ay+(m->y0-radius)*k), y1=(int)ceil(ay+(m->y0+m->h+radius)*k);
+        /* A compound pole: `m` is its shaft (or, alone, its head) and `h`
+         * the head layered over it at a fractional offset. */
+        if (h && h==m) h=NULL;
+        double hdy=p->head>=0?p->head_dy:0;
+        if (p->head>=0 && !h) { m=&art_cache[p->head]; }
+        double mdy=p->head>=0 && !h?hdy:0;
+        double bx0=m->x0, bx1=m->x0+m->w, by0=m->y0+mdy, by1=m->y0+m->h+mdy;
+        if (h) { bx0=fmin(bx0,h->x0); bx1=fmax(bx1,h->x0+h->w); by0=fmin(by0,h->y0+hdy); by1=fmax(by1,h->y0+h->h+hdy); }
+        int x0=(int)floor(ax+(bx0-radius)*k), x1=(int)ceil(ax+(bx1+radius)*k);
+        int y0=(int)floor(ay+(by0-radius)*k), y1=(int)ceil(ay+(by1+radius)*k);
         p->box[0]=x0;p->box[1]=y0;p->box[2]=x1;p->box[3]=y1;
         if (x0<0)x0=0; if (x1>c->width)x1=c->width;
         if (y0<0)y0=0; if (y1>c->rows*c->scale)y1=c->rows*c->scale;
@@ -651,7 +672,7 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
             if (!c->row_ok[row] || y+0.5>=a->clip*c->scale) continue;
             uint32_t pal[64];
             for (int n=0;n<64;++n) pal[n]=genesis_dac_cram_to_argb(c->state[row].cram[n],0);
-            double ty=(y+0.5-ay)/k-m->y0, top=ty-radius, bottom=ty+radius;
+            double ty=(y+0.5-ay)/k-mdy-m->y0, top=ty-radius, bottom=ty+radius;
             int sy0=(int)floor(top), sy1=(int)ceil(bottom);
             if(sy0<0)sy0=0;if(sy1>m->h)sy1=m->h;
             for (int x=x0;x<x1;++x) {
@@ -670,6 +691,26 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
                     uint32_t color=pal[t&63]; alpha+=weight;
                     for(int ch=0;ch<3;++ch) rgb[ch]+=((color>>(ch*8))&255)*weight;
                 }
+                if (h) {
+                    /* The head over the shaft ("over" on the covered area). */
+                    double hy=(y+0.5-ay)/k-hdy-h->y0, ht=hy-radius, hb=hy+radius;
+                    double hx=(x+0.5-ax)/k-h->x0, hl=hx-radius, hr=hx+radius;
+                    int hy0=(int)floor(ht), hy1=(int)ceil(hb), hx0=(int)floor(hl), hx1=(int)ceil(hr);
+                    if(hy0<0)hy0=0;if(hy1>h->h)hy1=h->h;if(hx0<0)hx0=0;if(hx1>h->w)hx1=h->w;
+                    double hrgb[3]={0}, ha=0;
+                    for(int sy=hy0;sy<hy1;++sy) for(int sx=hx0;sx<hx1;++sx) {
+                        unsigned t=h->texels[sy*h->w+sx];
+                        if (!t || (c->occluder[row][col] && !(t&128))) continue;
+                        double weight=(fmin(hr,sx+1)-fmax(hl,sx))*(fmin(hb,sy+1)-fmax(ht,sy));
+                        uint32_t color=pal[t&63]; ha+=weight;
+                        for(int ch=0;ch<3;++ch) hrgb[ch]+=((color>>(ch*8))&255)*weight;
+                    }
+                    if (ha>0) {
+                        double keep=1-fmin(1,ha/area);
+                        for(int ch=0;ch<3;++ch) rgb[ch]=hrgb[ch]+rgb[ch]*keep;
+                        alpha=ha+alpha*keep;
+                    }
+                }
                 if (alpha<=0)continue;
                 if(blocked) {++p->native_blocked;if(pole)++p->pole_blocked;continue;}
                 if(pole)++p->pole_overpaint;
@@ -681,9 +722,11 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
 traced:
         ;
 #ifdef GEN_ENABLE_TRACE
-        if(trace) fprintf(trace,"%llu,%u,%u,%u,%u,%u,%u,%u,%.8f,%.8f,%d,%.8f,%u,%u,%.8f,%.8f,%d,%u,%u,%u,%u\n",
+        if(trace) fprintf(trace,"%llu,%u,%u,%u,%u,%u,%u,%u,%.8f,%.8f,%d,%.8f,%u,%u,%.8f,%.8f,%d,%u,%u,%u,%u,%.4f,%.4f\n",
             (unsigned long long)log_frame,i,a->record,a->kind,a->car,a->level,a->model,a->path,
-            a->x,a->y,a->lateral,a->depth,a->scale,a->scale4,a->projection,p->size,p->promoted,a->fallback,p->pixels,a->identity,a->object);
+            a->x,a->y,a->lateral,a->depth,a->scale,a->scale4,a->projection,p->size,p->promoted,a->fallback,p->pixels,a->identity,a->object,
+            p->promoted&&p->head>=0?p->drawn_y+(p->head_dy+art_cache[p->head].y0)*p->size*p->draw_scale:0.0,
+            p->promoted?p->drawn_y:0.0);
 #endif
     }
 }

@@ -191,6 +191,7 @@ static void mix_pieces(const Scene *a, const Scene *b) {
             m->continuous=p->continuous+(b->actors.actors[best].continuous-p->continuous)*t;
             m->projection=p->projection+(b->actors.actors[best].projection-p->projection)*t;
             m->depth=p->depth+(b->actors.actors[best].depth-p->depth)*t;
+            m->height_scale=p->height_scale+(b->actors.actors[best].height_scale-p->height_scale)*t;
         }
     }
     unsigned char used[MAX_PIECES] = {0};
@@ -216,10 +217,16 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         const Tg2Actor *original=&a->actors.actors[i];
         Tg2Actor *actor=&mixed_scene.actors.actors[i];
         int found=0;
+        actor->mixed=1;
+        /* A compound pole's anchor is where its bottom shaft segment sits,
+         * or its head when it is drawn alone (levels >= 6). */
+        for(int set=original->compound?0:1;set<2 && !found;++set) {
+        unsigned first=set?original->guest_first:original->shaft_guest_first;
+        unsigned count=set?original->guest_count:original->shaft_guest_count;
         for(unsigned j=0;j<a->count && !found;++j) if(a->pieces[j].actor==(int)i) {
             const Piece *p=&a->pieces[j];
-            for(unsigned k=0;k<original->guest_count;++k) {
-                const Tg2ModelPiece *q=&a->actors.pieces[original->guest_first+k];
+            for(unsigned k=0;k<count;++k) {
+                const Tg2ModelPiece *q=&a->actors.pieces[first+k];
                 if(p->attr==q->attr && p->size==q->size &&
                    p->x==original->gx+q->dx && p->y==original->gy+q->dy) {
                     actor->gx=mixed_scene.pieces[j].x-q->dx;
@@ -227,6 +234,7 @@ static void mix_pieces(const Scene *a, const Scene *b) {
                     found=1;break;
                 }
             }
+        }
         }
         actor->x=fmax(actor->gx,fmin(actor->gx+255.0/256,actor->x));
         actor->y=fmax(actor->gy,fmin(actor->gy+255.0/256,actor->y));

@@ -41,6 +41,7 @@ typedef struct Tg2Actor {
     unsigned short shaft_first, shaft_count, shaft_guest_first, shaft_guest_count;
     unsigned char kind, guest_model, model, level, path, high, fallback, car;
     unsigned char compound;
+    unsigned char mixed;        /* in a synthesized 60 fps picture          */
     /* Compound poles: the scale for their height (see pole_art). */
     double height_scale;
 } Tg2Actor;

@@ -91,6 +91,31 @@ Done directly in this session (no worker), by Opus.
   stacking at the guest level, so the existing SAT/position gate stays exact.
 - `TG2_ACTOR_POLES=0` keeps poles native (A/B only).
 
+**Smoothness fix (owner: the pole "shook" in Las Vegas when driving
+slowly).** Three causes, all specific to poles:
+
+1. At 60 fps the pole flipped between the detailed and the native art every
+   1–2 frames (fallback 7, position mismatch, ~25 % of Las Vegas pole frames).
+   A synthesized picture interpolates each native piece separately, and the
+   position gate expected the real picture's exact stacking. The anchor was
+   also derived from the head piece at the ground, where the head never is,
+   so the anchor was never interpolated. Now the anchor comes from the
+   bottom shaft segment (or from the head, for levels ≥ 6). In a synthesized
+   picture the gate accepts any piece that was emitted for the pole and
+   belongs to its shaft or head model. The stock pairing sometimes moves a
+   spare segment onto another pole's column; that piece is removed with the
+   rest of the pole.
+2. The height was rounded to whole model-0 texels: 4 output px steps at 4×
+   on a near pole. The head is now a separate layer, painted over the shaft
+   with area sampling at a fractional offset.
+3. `height_scale` was not interpolated between the two pictures at 60 fps.
+   It is now.
+
+After the fix, Las Vegas at 60 fps has 0 pole position fallbacks (was 255
+of ~2,900 frames), and each pole's drawn height grows steadily, never
+shrinking. Ground-line steps of one native pixel remain. They are shared by
+every prop (the horizon follows the track's relief).
+
 Evidence (4×, 16:9, `--actors`):
 
 | Run | Promoted poles | Position/palette/priority/SAT/row errors |
@@ -99,6 +124,7 @@ Evidence (4×, 16:9, `--actors`):
 | Britain, Loch Ness (`$83`) | 21 (levels 3–7) | all 0; drive exit 0 |
 | Las Vegas (`$83`, `$84`) | 39 + 20 | all 0 |
 | Las Vegas, 60 fps | 55 + 44 (levels 1–10) | all 0, manifests empty |
+| After the smoothness fix: Canada, Britain, Las Vegas at 30 and 60 fps | `$BD` 12/13, `$83` 21–33, `$84` 2–6; 0 pole fallbacks | all 0 |
 
 The only failing gate on Canada/Las Vegas is "outside actor boxes"; a
 Canada baseline with `TG2_ACTOR_POLES=0` fails it on all 10 pictures too
