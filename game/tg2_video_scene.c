@@ -40,8 +40,18 @@ int tg2_video_hook(uint32_t pc) {
         if (tg2v_race60) tg2_road_phase_capture();
         return 0;
     }
+    if (pc == 0xBA26) {
+        int left = (int16_t)g_cpu.D[6], right = (int16_t)g_cpu.D[4];
+        if (!building.banner) { building.banner_left = left; building.banner_right = right; }
+        else {
+            if (left < building.banner_left) building.banner_left = left;
+            if (right > building.banner_right) building.banner_right = right;
+        }
+        building.banner = 1;
+        return 0;
+    }
     if (pc == 0x67EE) {
-        building.count = 0; current_actor = -1;
+        building.count = 0; current_actor = -1; building.banner = 0;
         tg2_actors_begin(&building.actors);
     }
     else if (pc == 0x6982) {

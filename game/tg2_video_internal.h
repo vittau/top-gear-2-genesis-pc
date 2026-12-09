@@ -33,6 +33,10 @@ typedef struct {
     short sat_piece[64];
     unsigned count, serial, sat_size;
     unsigned char sat[512];
+    /* Start/finish banner ($8A): unclipped edges, native pixels from the
+     * screen centre (hook $BA26). */
+    double banner_left, banner_right;
+    int banner;
 } Scene;
 enum { PRESENT_HISTORY = 8, PRESENT_ROWS = 224, PRESENT_DELAY = 3 };
 typedef struct { int left, right, valid; } RoadGeometry;
@@ -100,6 +104,7 @@ extern int tg2v_mode;
 void tg2v_note_crop_row(int line, const uint32_t *out, int w);
 extern unsigned short tg2v_owners[256];
 extern unsigned tg2v_pa_extend_mask;
+extern int tg2v_pa_extend_left, tg2v_pa_extend_right;
 extern unsigned tg2v_phase_num, tg2v_phase_den;
 extern Picture *tg2v_pictures;
 unsigned tg2v_pixel(const GVDP *v, unsigned base, int x, int y, unsigned *attr);

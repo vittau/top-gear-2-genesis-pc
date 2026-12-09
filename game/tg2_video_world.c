@@ -288,24 +288,43 @@ static int plane_a_edge_run(const GVDP *v, int line, int ha, int va,
  * neighbouring texel would leave a seam. The native centre is untouched, and
  * an ordinary plane-B edge (or a sprite over it) never qualifies. */
 unsigned tg2v_pa_extend_mask;
+int tg2v_pa_extend_left, tg2v_pa_extend_right;   /* filled columns [left, origin), [origin+nw, right) */
 void tg2v_plane_a_margins(const GVDP *v, int line, const uint32_t *native,
                             int nw, const uint32_t *pal, uint32_t *out, int w,
                             int ha, int va, unsigned ba) {
     int origin = (w - nw) / 2;
+    tg2v_pa_extend_left = 0; tg2v_pa_extend_right = w;
     for (int side = 0; side < 2; ++side) {
         int edge = side ? nw - 1 : 0;
         unsigned attr, ap = tg2v_pixel(v, ba, edge - ha, line + va, &attr);
         if (!ap || !(attr & 0x8000) || pal[ap] != native[edge]) continue;
         if (plane_a_edge_run(v, line, ha, va, ba, nw, side) < 8) continue;
         tg2v_pa_extend_mask |= 1u << side;
+        /* The start/finish banner is plane-A art too, clipped by the game
+         * at the 4:3 edge: it ends at its own edge, between its poles.
+         * $BBC6 builds its row from patterns $186 (full) and $187 (edge). */
+        int stop_left = 0, stop_right = w, tile = attr & 0x7FF;
+        if (tg2v_shown && tg2v_shown->banner && (tile == 0x186 || tile == 0x187)) {
+            stop_left = origin + nw / 2 + (int)floor(tg2v_shown->banner_left + 0.5);
+            stop_right = origin + nw / 2 + (int)floor(tg2v_shown->banner_right + 0.5);
+            if (stop_left < 0) stop_left = 0;
+            if (stop_right > w) stop_right = w;
+#ifdef GEN_ENABLE_TRACE
+            static FILE *banner_log; static int banner_checked;
+            if (!banner_checked) { const char *s = getenv("TG2_BANNER_LOG"); banner_checked = 1; if (s && *s) banner_log = fopen(s, "w"); }
+            if (banner_log) fprintf(banner_log, "%llu,%d,%d,%.2f,%.2f,%d,%d,%d,%d\n", (unsigned long long)tg2v_present_frame,
+                                    line, side, tg2v_shown->banner_left, tg2v_shown->banner_right, stop_left, stop_right, origin, w);
+#endif
+        }
+        if (side) tg2v_pa_extend_right = stop_right; else tg2v_pa_extend_left = stop_left;
         if (side)
-            for (int x = origin + nw; x < w; ++x) {
+            for (int x = origin + nw; x < stop_right; ++x) {
                 out[x] = native[edge];
                 if (tg2_sky_mask) tg2_sky_mask[x] = 0;
                 if (tg2v_filter_foreground) tg2v_filter_foreground[x] = 1;
             }
         else
-            for (int x = 0; x < origin; ++x) {
+            for (int x = stop_left; x < origin; ++x) {
                 out[x] = native[edge];
                 if (tg2_sky_mask) tg2_sky_mask[x] = 0;
                 if (tg2v_filter_foreground) tg2v_filter_foreground[x] = 1;

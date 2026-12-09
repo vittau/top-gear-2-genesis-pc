@@ -172,6 +172,11 @@ static void mix_sprites(GVDP *out, const GVDP *b) {
 }
 static void mix_pieces(const Scene *a, const Scene *b) {
     mixed_scene = *a;
+    if (a->banner && b->banner) {
+        double t=(double)tg2v_phase_num/tg2v_phase_den; if(mix_reverse)t=1-t;
+        mixed_scene.banner_left=a->banner_left+(b->banner_left-a->banner_left)*t;
+        mixed_scene.banner_right=a->banner_right+(b->banner_right-a->banner_right)*t;
+    }
     unsigned char actor_used[TG2_MAX_ACTORS]={0};
     for(unsigned i=0;i<a->actors.count;++i) {
         const Tg2Actor *p=&a->actors.actors[i]; int best=-1;double distance=96;

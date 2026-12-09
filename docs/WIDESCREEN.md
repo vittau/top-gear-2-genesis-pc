@@ -73,6 +73,16 @@ plane-A texel is the displayed native edge pixel, its colour continues through
 that margin row to the screen edge, so a tunnel wall never exposes the
 plane-B scenery it hides (see below).
 
+The start/finish banner (object `$8A`, `$B9FA`) is plane-A art too: `$BBC6`
+builds its row from patterns `$186`/`$187`, clipped by the game at ±`$80`
+from the centre. Near the line it fills the 4:3 edge, and the rule above
+used to continue it across both margins, past its poles. A read-only hook
+at `$BA26` (raw ROM `0C44FF80`, right after the unclipped right/left edges
+are in D4/D6) stores those edges with the scene (interpolated at 60 fps).
+When the edge texel is a banner pattern, the margin continues only up to
+the banner's own edge. Actor occlusion in the margin uses the same bound.
+Off and 4:3 output are unchanged (`tools/regression.py` passes).
+
 **Weather — rain and snow.** The weather region of plane A (atlas rows
 128..383) is sampled in the added columns using each row's original H/V
 scroll and CRAM. This continues individual particles across the old viewport

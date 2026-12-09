@@ -299,7 +299,7 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
     }
     unsigned window_mask = tg2v_window_margins(v, line, native, nw, out, w);
     tg2v_plane_a_margins(v, line, native, nw, pal, out, w, ha, va, ba);
-    if (tg2v_actor_occluder) for(int x=0;x<w;++x) if((x<origin && ((window_mask|tg2v_pa_extend_mask)&1)) || (x>=origin+nw && ((window_mask|tg2v_pa_extend_mask)&2))) tg2v_actor_occluder[x]=1;
+    if (tg2v_actor_occluder) for(int x=0;x<w;++x) if((x<origin && ((window_mask&1) || ((tg2v_pa_extend_mask&1) && x>=tg2v_pa_extend_left))) || (x>=origin+nw && ((window_mask&2) || ((tg2v_pa_extend_mask&2) && x<tg2v_pa_extend_right)))) tg2v_actor_occluder[x]=1;
 
 #ifdef GEN_ENABLE_TRACE
     if (tg2v_audit_race_frame) tg2v_audit_margins(v, line, native, nw, out, w);

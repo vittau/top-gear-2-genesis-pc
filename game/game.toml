@@ -129,6 +129,12 @@ kind = "game_hook"
 [[widescreen_site]]
 addr = 0x00B4D6
 kind = "game_hook"
+# Start/finish banner ($8A, $B9FA): D6/D4 hold its unclipped left/right
+# edge relative to the screen centre, before the +-$80 clip (raw ROM
+# 0C44FF80 = cmpi.w #$ff80,d4). Read-only; limits the plane-A margin.
+[[widescreen_site]]
+addr = 0x00BA26
+kind = "game_hook"
 [[widescreen_site]]
 addr = 0x00B584
 kind = "game_hook"
