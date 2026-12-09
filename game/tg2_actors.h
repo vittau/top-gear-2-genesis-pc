@@ -36,7 +36,13 @@ typedef struct Tg2Actor {
     unsigned short first_piece; /* scene piece index when it started (depth) */
     unsigned short scale, scale4;
     unsigned short guest_first, guest_count, model_first, model_count;
+    /* Compound poles (kinds $83/$84/$BD, task 38): model_* is the head's
+     * model 0, shaft_* the shaft segment's model 0. */
+    unsigned short shaft_first, shaft_count, shaft_guest_first, shaft_guest_count;
     unsigned char kind, guest_model, model, level, path, high, fallback, car;
+    unsigned char compound;
+    /* Compound poles: the scale for their height (see pole_art). */
+    double height_scale;
 } Tg2Actor;
 
 typedef struct Tg2ActorSet {
@@ -76,6 +82,11 @@ unsigned tg2_actors_native_objects(void);
 void tg2_actors_note_sat(int index, unsigned pieces, unsigned inside, unsigned matched, unsigned position_mismatches);
 
 void tg2_actors_note_native(unsigned piece, unsigned kind);
+/* Whether a displayed native piece is where the guest put a piece of actor
+ * `a`: its model at the anchor, or for a compound pole the native stacking
+ * ($B9A2..$B9F2) of its level's shaft segments and head. */
+int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
+                              int x, int y, unsigned attr, unsigned size);
 
 typedef struct Tg2ActorCanvas {
     uint32_t *pixels;

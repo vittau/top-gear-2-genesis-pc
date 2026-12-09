@@ -147,12 +147,7 @@ void tg2v_prepare_actors(const GVDP *v) {
         const Tg2Actor *a=&tg2v_shown->actors.actors[i];
         for(unsigned j=0;j<tg2v_shown->count;++j) if(tg2v_shown->pieces[j].actor==(int)i) {
             const Piece *p=&tg2v_shown->pieces[j];++count;
-            int found=0;
-            for(unsigned k=0;k<a->guest_count;++k) {
-                const Tg2ModelPiece *q=&tg2v_shown->actors.pieces[a->guest_first+k];
-                if(p->attr==q->attr && p->size==q->size && p->x==a->gx+q->dx && p->y==a->gy+q->dy) {found=1;break;}
-            }
-            if(!found)++bad_position;
+            if(!tg2_actors_piece_expected(&tg2v_shown->actors,a,p->x,p->y,p->attr,p->size))++bad_position;
             int w=(((p->size>>2)&3)+1)*8;
             if(p->x<256 && p->x+w>0) {
                 ++inside;

@@ -206,7 +206,8 @@ void tg2_actors_log_header(void) {
     evidence_hook(0xB5FA);
 #endif
 }
-void tg2_actors_begin(Tg2ActorSet *set) { memset(set, 0, sizeof *set); pending.path = 0; }
+static void compound_reset(void);
+void tg2_actors_begin(Tg2ActorSet *set) { memset(set, 0, sizeof *set); pending.path = 0; compound_reset(); }
 
 /* All addresses/attributes are resolved while the mapper owns this record.
  * Presentation subsequently reads only these pieces and the displayed VRAM. */
@@ -273,15 +274,68 @@ static double projection_reference(int car) {
     }
     return first < 0 ? 0 : sqrt((double)tg2_mem16(scales + first*2) * tg2_mem16(scales + (last+1)*2));
 }
+/* Compound poles (task 38). The mapper is entered once with marker $FFFE
+ * and the pole's own record; $B65E dispatches kinds $84/$83/$BD to
+ * $B986/$B990/$B99A, which read the head record (A4) and the shaft record
+ * (D6) from these RAM slots and call $B584 again for every shaft segment
+ * (32 px each, `word[$10AA4 + 2*level]`) and for the head, marker $FFFF. */
+static int pole_kind(unsigned kind) { return kind == 0x83 || kind == 0x84 || kind == 0xBD; }
+static void pole_records(unsigned kind, unsigned *head, unsigned *shaft) {
+    unsigned h = kind == 0x84 ? 0x2D46 : kind == 0x83 ? 0x2D42 : 0x2E2A;
+    unsigned s = kind == 0x84 ? 0x2F42 : kind == 0x83 ? 0x2F3E : 0x2F3A;
+    *head = tg2_ram32(h) & 0xFFFFFF;
+    *shaft = tg2_ram32(s) & 0xFFFFFF;
+}
+static int poles_enabled(void) {
+    static int on = -1;
+    if (on < 0) { const char *s = getenv("TG2_ACTOR_POLES"); on = !s || *s != '0'; }
+    return on;
+}
+static int compound = -1;
+static unsigned compound_head, compound_shaft;
+static void compound_reset(void) { compound = -1; }
+static int model_has(const Tg2ActorSet *set, unsigned first, unsigned count, int ax, int ay,
+                     int x, int y, unsigned attr, unsigned size) {
+    for (unsigned k = 0; k < count; ++k) {
+        const Tg2ModelPiece *q = &set->pieces[first + k];
+        if (attr == q->attr && size == q->size && x == ax + q->dx && y == ay + q->dy) return 1;
+    }
+    return 0;
+}
+int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
+                              int x, int y, unsigned attr, unsigned size) {
+    if (!a->compound)
+        return model_has(set, a->guest_first, a->guest_count, a->gx, a->gy, x, y, attr, size);
+    int segment = (int16_t)tg2_mem16(0x10AA4 + 2u * a->level);
+    int d = a->gy, top = a->gy - ((a->scale >> 4) + 2) - 1;
+    if (!segment)
+        return model_has(set, a->guest_first, a->guest_count, a->gx, a->gy, x, y, attr, size);
+    while (d > top) {
+        if (d - segment > top) {
+            if (model_has(set, a->shaft_guest_first, a->shaft_guest_count, a->gx, d, x, y, attr, size))
+                return 1;
+            d -= segment;
+        } else
+            return model_has(set, a->guest_first, a->guest_count, a->gx, top + segment, x, y, attr, size);
+    }
+    return 0;
+}
 int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     evidence_hook(0xB584);
     unsigned record = g_cpu.A[1] & 0xFFFFFF, kind = tg2_ram16(0x187C) & 255;
+    unsigned marker = tg2_ram16(0x1878);
     int path = pending.path;
     pending.path = 0;
     if (!set) return -1;
+    /* A segment or the head of the pole being built belongs to it. */
+    if (compound >= 0 && marker == 0xFFFF && pole_kind(kind) && (unsigned)compound < set->count &&
+        (record == compound_head || record == compound_shaft))
+        return compound;
+    compound = -1;
+    int pole = pole_kind(kind) && marker == 0xFFFE && poles_enabled();
     if (!path || pending.record != record || ((pending.d1 ^ g_cpu.D[1]) & 65535) ||
-        tg2_ram16(0x189E) || tg2_ram16(0x1878) == 0xFFFE || tg2_ram16(0x1878) == 0xFD66 ||
-        kind == 0x82 || kind == 0x83 || kind == 0x84 || kind == 0xBD ||
+        tg2_ram16(0x189E) || (marker == 0xFFFE && !pole) || marker == 0xFD66 ||
+        kind == 0x82 || (pole_kind(kind) && !pole) ||
         kind == 0x8A || kind == 0xF8 || kind == 0xF9 || kind == 0xFC || kind == 0xFD ||
         !valid_pointer(record) ||
         (record >= 0xFF8E94 && tg2_ram16(0x1878) == tg2_ram16(0x17D6))) { ++set->native_objects; return -1; }
@@ -290,8 +344,9 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     a.record = record; a.kind = kind; a.path = path;
     a.car = record >= 0xFF8E94; a.guest_model = g_cpu.D[7] & 255;
     unsigned level = a.guest_model;
-    a.model = a.car ? car_model(a.guest_model, &level) : tabulated(kind) ? 0 : a.guest_model;
-    a.fallback = !a.car && !tabulated(kind) ? 1 : 0;
+    a.model = a.car ? car_model(a.guest_model, &level) : tabulated(kind) || pole ? 0 : a.guest_model;
+    a.fallback = !a.car && !tabulated(kind) && !pole ? 1 : 0;
+    a.compound = (unsigned char)pole;
     a.level = level; a.scale = tg2_ram16(0x17E0);
     a.scale4 = pending.d4 & 65535;
     /* $A41C indexes kind $81's moving-object slot with the original low
@@ -315,6 +370,16 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     a.projection = valid_pointer(scales) && row < 127 ?
         tg2_mem16(scales + 2*row) + (tg2_mem16(scales + 2*row + 2) - (double)tg2_mem16(scales + 2*row)) *
         pending.fraction / 65536.0 : a.scale;
+    /* The pole handler's height uses $FF17E0, the scale of the depth row
+     * (a step per row, above the interpolated curve). Half a row nearer on
+     * the same interpolated table runs through the middle of those steps. */
+    if (pole) {
+        double near = fmax(0, a.depth - 0.5);
+        unsigned r = (unsigned)near;
+        a.height_scale = valid_pointer(scales) && r < 127 ?
+            tg2_mem16(scales + 2*r) + (tg2_mem16(scales + 2*r + 2) - (double)tg2_mem16(scales + 2*r)) *
+            (near - r) : a.scale;
+    }
     a.gx = (int16_t)g_cpu.D[1] + 128;
     a.gy = (int16_t)g_cpu.D[2] + (int16_t)tg2_ram16(0x2452) - 128;
     a.x = a.gx + (pending.d1 >> 16) / 65536.0;
@@ -330,6 +395,22 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     double reference = projection_reference(a.car);
     a.continuous = reference > 0 ? a.projection / reference : 0;
     unsigned start = set->piece_count;
+    if (pole) {
+        /* The pole record itself has no mapping; its parts do. */
+        unsigned head, shaft;
+        pole_records(kind, &head, &shaft);
+        if (!capture_model(set, head, a.guest_model, &a.guest_first, &a.guest_count) ||
+            !capture_model(set, head, 0, &a.model_first, &a.model_count) ||
+            !capture_model(set, shaft, 0, &a.shaft_first, &a.shaft_count) ||
+            !capture_model(set, shaft, a.guest_model, &a.shaft_guest_first, &a.shaft_guest_count)) {
+            set->piece_count = start; ++set->native_objects; return -1;
+        }
+        a.high = !!(set->pieces[a.guest_first].attr & 0x8000);
+        set->actors[set->count] = a;
+        compound = (int)set->count;
+        compound_head = head; compound_shaft = shaft;
+        return set->count++;
+    }
     if (!capture_model(set, record, a.guest_model, &a.guest_first, &a.guest_count)) {
         ++set->dropped; return -1;
     }
@@ -412,6 +493,51 @@ static int raster_model(const GVDP *v, unsigned first, unsigned count) {
     *a = (Art){first,count,x0+lx,y0+ly,cw,ch,texels};
     return art_count++;
 }
+/* A pole drawn from its parts' most detailed models (task 38), in model-0
+ * texels (level 0 = native pixels of the nearest band). It follows the
+ * stacking of $B9A2..$B9F2: shaft segments of word[$10AA4] (32) rows from
+ * the ground up while another fits under the top, then the head with its
+ * base one segment above the top. The top is the game's own height,
+ * scale/16 + 3 native pixels, with the depth table interpolated half a row
+ * nearer (Tg2Actor.height_scale: the middle of the guest's per-row steps),
+ * divided by the drawn size so the pole keeps its native height on average
+ * while it grows smoothly. */
+static int pole_art(int head, int shaft, double scale, double size) {
+    if (size <= 0 || scale <= 0 || art_count == TG2_MAX_ACTORS * 2) return -1;
+    const Art *h = &art_cache[head], *s = &art_cache[shaft];
+    int segment = (int)tg2_mem16(0x10AA4);
+    int top = -(int)floor((scale / 16.0 + 3.0) / size + 0.5);
+    if (segment <= 0 || top > -1) return -1;
+    int bases[64], count = 0, d = 0, head_base;
+    for (;;) {
+        if (d - segment > top && count < 64) { bases[count++] = d; d -= segment; }
+        else { head_base = top + segment; break; }
+    }
+    int x0 = h->x0 < s->x0 ? h->x0 : s->x0;
+    int x1 = h->x0 + h->w > s->x0 + s->w ? h->x0 + h->w : s->x0 + s->w;
+    int y0 = head_base + h->y0, y1 = head_base + h->y0 + h->h;
+    for (int i = 0; i < count; ++i) {
+        if (bases[i] + s->y0 < y0) y0 = bases[i] + s->y0;
+        if (bases[i] + s->y0 + s->h > y1) y1 = bases[i] + s->y0 + s->h;
+    }
+    int w = x1 - x0, hgt = y1 - y0;
+    if (w <= 0 || hgt <= 0 || w > 256 || hgt > 1024) return -1;
+    unsigned char *texels = calloc((size_t)w, (size_t)hgt);
+    if (!texels) return -1;
+    /* Segments first, the head last: it is emitted last, so it takes the
+     * lower SAT slot and wins where they overlap. */
+    for (int i = 0; i <= count; ++i) {
+        const Art *a = i < count ? s : h;
+        int base = i < count ? bases[i] : head_base;
+        for (int y = 0; y < a->h; ++y) for (int x = 0; x < a->w; ++x) {
+            unsigned char t = a->texels[y * a->w + x];
+            if (t) texels[(base + a->y0 + y - y0) * w + (a->x0 + x - x0)] = t;
+        }
+    }
+    /* count = ~0: never mistaken for a captured model by raster_model(). */
+    art_cache[art_count] = (Art){0, ~0u, x0, y0, w, hgt, texels};
+    return (int)art_count++;
+}
 /* Owner-approved continuous sizing is the N x default. The old authored
  * ladder remains available only through TG2_ACTOR_SIZE=stepped. */
 static float actor_size_policy(float stepped, double projected, int *selected) {
@@ -434,15 +560,23 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
         Tg2Actor *a=&p->actor;
         int guest=raster_model(v,a->guest_first,a->guest_count), model=raster_model(v,a->model_first,a->model_count);
         if (guest<0) continue;
+        if (a->compound) {
+            int shaft=raster_model(v,a->shaft_first,a->shaft_count);
+            model=model<0 || shaft<0 ? -1 : pole_art(model,shaft,a->height_scale,a->continuous);
+            if (model<0) continue;                 /* stays native */
+        }
         if (model<0) { model=guest; a->fallback=3; }
         Art *g=&art_cache[guest], *m=&art_cache[model];
         p->guest_box[0]=a->gx+g->x0; p->guest_box[1]=a->gy+g->y0;
         p->guest_box[2]=p->guest_box[0]+g->w; p->guest_box[3]=p->guest_box[1]+g->h;
         p->size=m->w>=m->h ? (float)g->w/m->w : (float)g->h/m->h;
-        if (p->size>1) { model=guest; p->size=1; a->fallback=4; }
+        if (a->compound) p->size=(float)g->w/m->w; /* the head's width ladder */
+        if (p->size>1 && !a->compound) { model=guest; p->size=1; a->fallback=4; }
         if (model==guest) a->model=a->guest_model;
         p->stepped_size=p->size;
         p->size=actor_size_policy(p->size,a->fallback?0:a->continuous,&p->continuous_size);
+        /* The composite's height was built for the continuous size. */
+        if (a->compound) { p->size=(float)a->continuous; p->continuous_size=1; }
         p->art=model; p->promoted=1;
         for(int n=0;n<g->w*g->h;++n) if(g->texels[n]) {
             p->guest_palettes|=1u<<((g->texels[n]>>4)&3);
@@ -558,8 +692,8 @@ int tg2_actors_json(char *out,int cap) {
     int n=snprintf(out,cap,"[");
     for(unsigned i=0;i<prepared_count && n>0 && n<cap;++i) {
         Prepared *p=&prepared[i]; Tg2Actor *a=&p->actor;
-        n+=snprintf(out+n,cap-n,"%s{\"kind\":%u,\"record\":%u,\"guest_model\":%u,\"model\":%u,\"fallback\":%u,\"promoted\":%d,\"guest\":[%d,%d],\"anchor\":[%.8f,%.8f],\"size\":%.8f,\"clip\":%d,\"first_piece\":%u,\"palette_mask\":%u,\"priority_mask\":%u,\"high\":%u,\"box\":[%d,%d,%d,%d],\"pixels\":%u,\"pieces\":%u,\"inside\":%u,\"matched\":%u,\"position_mismatches\":%u,\"guest_palette_mask\":%u,\"guest_priority_mask\":%u,\"drawn_anchor\":[%.8f,%.8f],\"draw_origin\":%d,\"draw_scale\":%d,\"native_blocked\":%u,\"pole_blocked\":%u,\"pole_overpaint\":%u,\"guest_box\":[%d,%d,%d,%d],\"projection\":%.8f,\"depth\":%.8f,\"car\":%u,\"object\":%u,\"continuous_size\":%d,\"stepped_size\":%.8f}",
-            i?",":"",a->kind,a->record,a->guest_model,a->model,a->fallback,p->promoted,a->gx,a->gy,a->x,a->y,p->size,a->clip,a->first_piece,p->palettes,p->priorities,a->high,p->box[0],p->box[1],p->box[2],p->box[3],p->pixels,p->pieces,p->inside,p->matched,p->position_mismatches,p->guest_palettes,p->guest_priorities,p->drawn_x,p->drawn_y,p->draw_origin,p->draw_scale,p->native_blocked,p->pole_blocked,p->pole_overpaint,p->guest_box[0],p->guest_box[1],p->guest_box[2],p->guest_box[3],a->projection,a->depth,a->car,a->object,p->continuous_size,p->stepped_size);
+        n+=snprintf(out+n,cap-n,"%s{\"kind\":%u,\"record\":%u,\"guest_model\":%u,\"model\":%u,\"fallback\":%u,\"promoted\":%d,\"guest\":[%d,%d],\"anchor\":[%.8f,%.8f],\"size\":%.8f,\"clip\":%d,\"first_piece\":%u,\"palette_mask\":%u,\"priority_mask\":%u,\"high\":%u,\"box\":[%d,%d,%d,%d],\"pixels\":%u,\"pieces\":%u,\"inside\":%u,\"matched\":%u,\"position_mismatches\":%u,\"guest_palette_mask\":%u,\"guest_priority_mask\":%u,\"drawn_anchor\":[%.8f,%.8f],\"draw_origin\":%d,\"draw_scale\":%d,\"native_blocked\":%u,\"pole_blocked\":%u,\"pole_overpaint\":%u,\"guest_box\":[%d,%d,%d,%d],\"projection\":%.8f,\"depth\":%.8f,\"car\":%u,\"object\":%u,\"continuous_size\":%d,\"stepped_size\":%.8f,\"compound\":%u,\"height_scale\":%.4f,\"scale\":%u}",
+            i?",":"",a->kind,a->record,a->guest_model,a->model,a->fallback,p->promoted,a->gx,a->gy,a->x,a->y,p->size,a->clip,a->first_piece,p->palettes,p->priorities,a->high,p->box[0],p->box[1],p->box[2],p->box[3],p->pixels,p->pieces,p->inside,p->matched,p->position_mismatches,p->guest_palettes,p->guest_priorities,p->drawn_x,p->drawn_y,p->draw_origin,p->draw_scale,p->native_blocked,p->pole_blocked,p->pole_overpaint,p->guest_box[0],p->guest_box[1],p->guest_box[2],p->guest_box[3],a->projection,a->depth,a->car,a->object,p->continuous_size,p->stepped_size,a->compound,a->height_scale,a->scale);
     }
     if(n>0 && n<cap)n+=snprintf(out+n,cap-n,"]");
     return n;
