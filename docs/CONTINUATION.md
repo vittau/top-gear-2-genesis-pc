@@ -4,12 +4,15 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.6.0**, tagged at `1852a9b` and published on
-2026-12-08 ([release notes](../release/v0.6.0.md), CI run 48075088827, all
-three platforms green). It adds the **CHEATS** page (task 43) to v0.5.0: country,
-any of the 64 races, difficulty, money, all parts at one level and both paints,
-armed rather than forced and installed by the game at the next race load
-(`$001E58` and `$001F1C`), with the equivalent password in the log.
+The latest public release is **v0.7.0**, tagged at `90e1c50` and published on
+2026-12-09 ([release notes](../release/v0.7.0.md), CI run 48207050609, all
+three platforms green). It adds to v0.6.0: detailed N× poles (task 38),
+the smoother 60 fps road (task 45), Frankfurt at N× (task 44) and the
+start/finish banner ending at its poles in widescreen.
+
+v0.6.0 was tagged at `1852a9b` and published on 2026-12-08
+([release notes](../release/v0.6.0.md), CI run 48075088827, all three platforms
+green); it added the **CHEATS** page (task 43).
 
 v0.5.0 was tagged at `09e3311` and published on 2026-11-16
 ([release notes](../release/v0.5.0.md), CI run 43895258840, all three platforms
