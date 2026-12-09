@@ -42,8 +42,9 @@ macOS (Apple Silicon and Intel).
   and background are redrawn from the game's own per-line road data, and the
   opponent cars and roadside objects are drawn from the game's most detailed
   artwork. They grow smoothly as they approach instead of jumping between
-  sizes, also in 60 fps races. The HUD, poles and a few special pieces keep
-  their original detail. The default 1× is the original picture.
+  sizes, also in 60 fps races. Lamp posts and telegraph poles are drawn the
+  same way. The HUD and a few special pieces keep their original detail. The
+  default 1× is the original picture.
 
 - **Sky gradients (optional).** *Mods → SKY GRADIENTS* replaces each track's
   flat sky with a soft vertical gradient built from that track's own sky
