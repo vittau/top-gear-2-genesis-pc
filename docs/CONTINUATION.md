@@ -4,9 +4,16 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.7.0**, tagged at `90e1c50` and published on
+The latest public release is **v0.7.1**, tagged at `339233e` and published on
+2026-12-09 ([release notes](../release/v0.7.1.md), CI run 48208010480, all
+three platforms green). It only fixes saving the TG2 options on Windows
+(issues #3 and #4, `36a29a2`): `tg2_options_save` replaced `settings.ini`
+with `rename()`, which Windows refuses over an existing file; it now uses
+`genesis_atomic_file_store`. Not yet confirmed on a Windows machine.
+
+v0.7.0 was tagged at `90e1c50` and published on
 2026-12-09 ([release notes](../release/v0.7.0.md), CI run 48207050609, all
-three platforms green). It adds to v0.6.0: detailed N× poles (task 38),
+three platforms green). It added to v0.6.0: detailed N× poles (task 38),
 the smoother 60 fps road (task 45), Frankfurt at N× (task 44) and the
 start/finish banner ending at its poles in widescreen.
 
