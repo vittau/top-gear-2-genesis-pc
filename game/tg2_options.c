@@ -14,6 +14,7 @@
 #include "audio/mixer.h"
 #include "runtime_ui.h"
 #include "cmd_server.h"
+#include "host_atomic_file.h"
 
 #include <SDL.h>
 #include <stdio.h>
@@ -241,22 +242,43 @@ void tg2_options_load(const char *settings_path)
         apply_option(&s_options[i]);
 }
 
-/* Copy the file to a temporary path, dropping any section this game owns,
- * then append the current values. Rewriting (rather than blind append) keeps
- * the file unique when several save paths run in one launch. */
+/* Growable text buffer for the rewritten settings.ini. */
+typedef struct Tg2Text {
+    char  *data;
+    size_t len, cap;
+    int    ok;
+} Tg2Text;
+
+static void text_append(Tg2Text *t, const char *s, size_t n)
+{
+    if (!t->ok) return;
+    if (t->len + n + 1 > t->cap) {
+        size_t cap = t->cap ? t->cap : 4096;
+        while (t->len + n + 1 > cap) cap *= 2;
+        char *grown = realloc(t->data, cap);
+        if (!grown) { t->ok = 0; return; }
+        t->data = grown;
+        t->cap = cap;
+    }
+    memcpy(t->data + t->len, s, n);
+    t->len += n;
+    t->data[t->len] = '\0';
+}
+
+static void text_puts(Tg2Text *t, const char *s) { text_append(t, s, strlen(s)); }
+
+/* Rebuild the file in memory, dropping any section this game owns, append the
+ * current values, then replace it through the engine's atomic store. Rewriting
+ * (rather than blind append) keeps the file unique when several save paths run
+ * in one launch. The atomic store replaces an existing file on every host:
+ * plain rename() refuses an existing destination on Windows, which lost every
+ * TG2 option on each save there (GitHub issue #4). */
 int tg2_options_save(const char *settings_path)
 {
     if (!settings_path || !*settings_path) return 0;
-    char tmp[1200];
-    if (snprintf(tmp, sizeof tmp, "%s.tg2tmp", settings_path) >= (int)sizeof tmp)
-        return 0;
 
+    Tg2Text text = { NULL, 0, 0, 1 };
     FILE *in = fopen(settings_path, "rb");
-    FILE *out = fopen(tmp, "wb");
-    if (!out) {
-        if (in) fclose(in);
-        return 0;
-    }
     char line[1024];
     int skip = 0;
     while (in && fgets(line, sizeof line, in)) {
@@ -270,25 +292,27 @@ int tg2_options_save(const char *settings_path)
             for (int i = 0; i < TG2_OPTION_COUNT; ++i)
                 if (!strcmp(s + 1, s_options[i].section)) skip = 1;
         }
-        if (!skip) fputs(line, out);
+        if (!skip) text_puts(&text, line);
     }
-    if (in) fclose(in);
-    for (int i = 0; i < TG2_OPTION_COUNT; ++i)
-        fprintf(out, "[%s]\n%s = %s\n\n", s_options[i].section,
-                s_options[i].key, option_text(&s_options[i]));
+    if (in) {
+        if (ferror(in)) text.ok = 0;
+        fclose(in);
+    }
+    for (int i = 0; i < TG2_OPTION_COUNT; ++i) {
+        char block[256];
+        int n = snprintf(block, sizeof block, "[%s]\n%s = %s\n\n",
+                         s_options[i].section, s_options[i].key,
+                         option_text(&s_options[i]));
+        if (n < 0 || n >= (int)sizeof block) { text.ok = 0; break; }
+        text_append(&text, block, (size_t)n);
+    }
 
-    int ok = !ferror(out);
-    if (fclose(out) != 0) ok = 0;
-    if (!ok) {
-        remove(tmp);
-        return 0;
-    }
-    if (rename(tmp, settings_path) != 0) {
+    int ok = text.ok &&
+             genesis_atomic_file_store(settings_path, text.data, text.len);
+    if (!ok)
         fprintf(stderr, "[tg2] could not replace %s\n", settings_path);
-        remove(tmp);
-        return 0;
-    }
-    return 1;
+    free(text.data);
+    return ok;
 }
 
 /* Probe overrides: the settings file is the player surface; these exist so
