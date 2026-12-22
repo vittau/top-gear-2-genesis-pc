@@ -314,7 +314,7 @@ static const float k_b5[] = {RECT(1, 1, 7, 2), RECT(1, 1, 3, 6), 6, 1, 5, 6, 5, 
                              B_LR, B_HOOK_B, B_BOTTOM, 0};
 static const float k_b6[] = {4, 4, 1, 6, 1, 3, 5.6f, 1, 5.6f, 5, 1, 5.4f, 3, 5.4f, 3, 12, 2, 12, 1, 11,
                              RECT(2, 5, 6, 7), B_LR, B_BOTTOM, 0};
-static const float k_b7[] = {RECT(1, 1, 7, 2), 7, 5.4f, 1.5f, 7, 1.5f, 7, 3.6f, 4, 8, 4, 12, 2, 12, 2, 7, 0};
+static const float k_b7[] = {RECT(1, 1, 7, 2), 5, 5, 1.5f, 7, 1.5f, 7, 3.6f, 4, 8, 2, 7, RECT(2, 7, 4, 12), 0};
 static const float k_b8[] = {6, 1, 2, 2, 1, 3, 1, 3, 6, 2, 6, 1, 5, 6, 5, 1, 6, 1, 7, 2, 7, 5, 6, 6, 5, 6,
                              6, 2, 6, 3, 6, 3, 12, 2, 12, 1, 11, 1, 7, 6, 5, 6, 6, 6, 7, 7, 7, 11, 6, 12, 5, 12,
                              B_TOP, RECT(2, 5, 6, 7), B_BOTTOM, 0};
@@ -446,6 +446,14 @@ static void nitro_piece(int id) {
     ink(BLUE);
 }
 
+/* The gear row has its own 1, 2 and 3, one pixel lower in the tile. */
+#define G_HOOK 5, 1, 2, 2, 1, 3, 1, 3, 3, 1, 3
+static const float k_g1[] = {5, 3, 1, 4, 1, 4, 3, 1, 3, 1, 2, RECT(3, 1, 5, 6), 0};
+static const float k_g2[] = {G_HOOK, RECT(2, 1, 6, 2), 5, 5, 1, 6, 1, 7, 2, 7, 3, 5, 3,
+                             4, 5, 2.5f, 7, 2.8f, 3.8f, 5.5f, 1.8f, 5.5f, RECT(1, 5, 7, 6), 0};
+static const float k_g3[] = {G_HOOK, RECT(2, 1, 6, 2), S_UR, RECT(4, 3, 6, 4), S_LR, RECT(2, 5, 6, 6),
+                             5, 1, 4, 3, 4, 3, 6, 2, 6, 1, 5, 0};
+static const float *const k_gear[6] = {k_g1, k_g2, k_g3, k_s4, k_s5, k_s6};
 static void gear_piece(int id) {
     int state = -1;
     for (int f = 0; state < 0 && f < 15; ++f)
@@ -455,10 +463,10 @@ static void gear_piece(int id) {
     int current = state - (gears == 4 ? 0 : gears == 5 ? 4 : 9);
     int x0 = 8 - 4 * (gears - 4);
     for (int i = 0; i < gears; ++i)
-        cover_shape(k_small[i + 1], x0 + 8 * i + (i == 0), 48, 1);
+        cover_shape(k_gear[i], x0 + 8 * i + (i == 0), 49, 1);
     ink(BLACK);
     for (int i = 0; i < gears; ++i) {
-        cover_shape(k_small[i + 1], x0 + 8 * i + (i == 0), 48, 0);
+        cover_shape(k_gear[i], x0 + 8 * i + (i == 0), 49, 0);
         ink(i == current ? WHITE : GREY);
     }
 }
