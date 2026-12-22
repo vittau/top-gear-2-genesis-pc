@@ -1,7 +1,7 @@
 # Task 47: high-resolution cars
 
-**Status: implemented on `highres-cars`, waiting for the owner's visual check**
-(owner request, 2026-12-22). This lifts task 46's rule that cars stay as they
+**Status: done, accepted by the owner on 2026-12-22 and merged to `main`; not
+released** (owner request, 2026-12-22). This lifts task 46's rule that cars stay as they
 are.
 
 ## Owner rules
@@ -22,7 +22,8 @@ pixels keep their colour, and the rest are on slanted edges.
 |---|---|
 | Six races, dry, rain and snow (`tools/hud_vector_probe.py`) | No car left native; manifests empty |
 | CPU at 4×, 16:9, 60 fps (development Mac) | About 1 ms more per frame |
-| Stock regression and two-player check | All picture and audio hashes match; 7901 two-player frames identical at 1× and 4× |
+| Stock regression and two-player check | All picture and audio hashes match; 7902 two-player frames identical at 1× and 4× |
 
-Not verified: a real Steam Deck. Speech bubbles, dust, smoke and other plain
-sprites are still native pixels.
+Not verified: a real Steam Deck. Crash poses and wheel dust are still native
+pixels: [task 48](48-highres-crash-dust.md). So are speech bubbles, smoke and
+other plain sprites.
