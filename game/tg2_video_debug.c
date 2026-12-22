@@ -22,6 +22,8 @@ void tg2_video_command(int id, const char *json) {
     n += tg2_sky_json(out+n, sizeof out-n);
     n += snprintf(out+n, sizeof out-n, ",");
     n += tg2_hud_json(out+n, (int)sizeof out-n);
+    n += snprintf(out+n, sizeof out-n, ",");
+    n += tg2_effects_json(out+n, (int)sizeof out-n);
     n += snprintf(out + n, sizeof out - n,
                   ",\"race60\":%d,\"presentation_delay_frames\":%d,\"presentation_frame\":%llu,"
                   "\"from_frame\":%llu,\"to_frame\":%llu,\"phase_num\":%u,\"phase_den\":%u",

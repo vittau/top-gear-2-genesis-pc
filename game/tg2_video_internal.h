@@ -7,6 +7,7 @@
 #include "tg2_highres.h"
 #include "tg2_actors.h"
 #include "tg2_hud.h"
+#include "tg2_effects.h"
 #include "cmd_server.h"
 #include "genesis_runtime.h"
 #include "tg2_race.h"
@@ -38,6 +39,7 @@ typedef struct {
      * screen centre (hook $BA26). */
     double banner_left, banner_right;
     int banner;
+    Tg2Tunnel tunnel;            /* projected portals (tg2_effects.h) */
 } Scene;
 enum { PRESENT_HISTORY = 8, PRESENT_ROWS = 224, PRESENT_DELAY = 3 };
 typedef struct { int left, right, valid; } RoadGeometry;
@@ -126,6 +128,8 @@ extern Tg2VideoScrollRow tg2v_rows[240];
 void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                      uint32_t *out, int w);
 void tg2v_select_scene(const GVDP *v);
+/* 60 fps: hand the farther endpoint to the effects painter. */
+void tg2v_blend_effects(void);
 extern const Scene *tg2v_shown;
 int tg2v_tg2_video_get_hide_overscan(void);
 int tg2v_tg2_video_get_hud_mode(void);

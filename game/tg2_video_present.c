@@ -316,6 +316,17 @@ static void road_phase_row(GVDP *row, int line, int nearer_b) {
     row->vsram[1] = (uint16_t)(tg2_road_phase_vsram(ps, i, now) & 0x3FF);
     ++tg2v_phase_rows;
 }
+static const GVDP *other_endpoint_row(int line) {
+    const Picture *p = tg2v_phase_num * 2 >= tg2v_phase_den ? tg2v_from_picture : tg2v_to_picture;
+    return p && line >= 0 && line < PRESENT_ROWS ? &p->row[line] : NULL;
+}
+void tg2v_blend_effects(void) {
+    int nearer_b = tg2v_phase_num * 2 >= tg2v_phase_den;
+    const Picture *other = nearer_b ? tg2v_from_picture : tg2v_to_picture;
+    double t = (double)tg2v_phase_num / tg2v_phase_den;
+    if (other && !other->scene.banner)
+        tg2_effects_blend(other_endpoint_row, &other->scene.tunnel, nearer_b ? 1 - t : t);
+}
 void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                      uint32_t *out, int w) {
     if (!line) {

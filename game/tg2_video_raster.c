@@ -170,6 +170,8 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
         if (!tg2v_synthesizing) tg2v_select_scene(v);
         tg2v_prepare_actors(v);
         tg2_hud_prepare(v);
+        tg2_effects_prepare(v, tg2v_shown && !tg2v_shown->banner ? &tg2v_shown->tunnel : NULL);
+        if (tg2v_synthesizing) tg2v_blend_effects();
     }
     tg2v_actor_free=0;
     /* Keep the actual native+margin picture for same-frame downscale evidence. */
@@ -299,7 +301,8 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
         if (tg2v_actor_occluder) tg2v_actor_occluder[x] = (bp && (b&0x8000)) || ap;
     }
     unsigned window_mask = tg2v_window_margins(v, line, native, nw, out, w);
-    tg2v_plane_a_margins(v, line, native, nw, pal, out, w, ha, va, ba);
+    if (!(tg2v_actor_free && tg2_effects_tunnel_row(line)))
+        tg2v_plane_a_margins(v, line, native, nw, pal, out, w, ha, va, ba);
     if (tg2v_actor_occluder) for(int x=0;x<w;++x) if((x<origin && ((window_mask&1) || ((tg2v_pa_extend_mask&1) && x>=tg2v_pa_extend_left))) || (x>=origin+nw && ((window_mask&2) || ((tg2v_pa_extend_mask&2) && x<tg2v_pa_extend_right)))) tg2v_actor_occluder[x]=1;
 
 #ifdef GEN_ENABLE_TRACE

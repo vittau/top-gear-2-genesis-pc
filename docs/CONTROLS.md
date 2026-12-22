@@ -124,6 +124,7 @@ proves the four carousel rows, the removed button's pixels, the stock
 framebuffer hashes and empty dispatch/floor manifests. The two-player pass
 drives player 2's pad too, so both stacked carousels wrap 0..3.
 
-Not verified in CI: real Steam Deck / DualSense / Xbox hardware. The trigger
-axes are read through `SDL_GameControllerGetAxis`, which is the same call the
-analog sticks already use on those devices.
+The owner confirmed the triggers on a real Steam Deck (2026-12-22). DualSense and
+Xbox controllers are not verified. The trigger axes are read through
+`SDL_GameControllerGetAxis`, the same call the analog sticks already use on
+those devices.

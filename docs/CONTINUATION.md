@@ -87,9 +87,9 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   night. The owner found the road visually correct; the audit also fails with
   actors disabled. Compare failing 1×/N× rows before changing a renderer or
   threshold.
-- **High-resolution S5 (HUD/effects/weather/tunnel art) — task 46: in
-  progress** (owner request, 2026-12-22). See
-  [task 46](tasks/46-highres-s5.md). S6 (full combined N×/60-fps temporal
+- **High-resolution S5 (HUD/effects/weather/tunnel art) — task 46:**
+  implemented as vectors on `highres-s5`, waiting for the owner's visual check.
+  See [task 46](tasks/46-highres-s5.md). S6 (full combined N×/60-fps temporal
   qualification) and S7 (live scale changes) remain separate. See
   [HIGHRES.md](HIGHRES.md) and [ROADMAP.md](ROADMAP.md).
 - [NTSC/scanlines, task 28](tasks/28-ntsc-scanlines.md): owner-paused; the licence

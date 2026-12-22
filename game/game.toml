@@ -135,6 +135,22 @@ kind = "game_hook"
 [[widescreen_site]]
 addr = 0x00BA26
 kind = "game_hook"
+# Tunnel portals (task 46): D1 = centre before clipping, scale at $FF17E0/$FF23CE.
+[[widescreen_site]]
+addr = 0x00BD2C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00BEFE
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00C46E
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00CA78
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x00CBDE
+kind = "game_hook"
 [[widescreen_site]]
 addr = 0x00B584
 kind = "game_hook"

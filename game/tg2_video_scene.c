@@ -16,6 +16,7 @@ void tg2_video_reset(void) {
     tg2_highres_reset();
     tg2_actors_reset();
     tg2_hud_reset();
+    tg2_effects_reset();
     tg2v_highres_wanted = 0;
 #ifdef GEN_ENABLE_TRACE
     tg2v_actor_rows=tg2v_actor_row_mismatches=0;
@@ -51,7 +52,12 @@ int tg2_video_hook(uint32_t pc) {
         building.banner = 1;
         return 0;
     }
+    if (pc == 0xBD2C || pc == 0xBEFE || pc == 0xC46E || pc == 0xCA78 || pc == 0xCBDE) {
+        tg2_tunnel_capture(&building.tunnel);
+        return 0;
+    }
     if (pc == 0x67EE) {
+        building.tunnel.count = 0;
         building.count = 0; current_actor = -1; building.banner = 0;
         tg2_actors_begin(&building.actors);
     }
@@ -172,6 +178,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                               uint32_t *out,GVDPRasterRow *free_row,unsigned short *tg2v_owners) {
     *free_row=*tg2v_filter_layers;
     if(!free_row->display) {memset(tg2v_owners,0,nw*sizeof *tg2v_owners);memcpy(out,native,nw*sizeof *out);return;}
+    unsigned char effect[256]={0},front[256]={0};
     unsigned char all[256]={0},all_hi[256]={0},kept[256]={0},hi[256]={0};
     int owner[256]; for(int x=0;x<nw;++x)owner[x]=-1;
     memset(tg2v_owners,0,nw*sizeof *tg2v_owners);
@@ -195,6 +202,9 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                 if(!all[x]){all[x]=c;all_hi[x]=!!(attr&0x8000);owner[x]=removed;}
                 if(!removed && !kept[x]) {
                     kept[x]=c;hi[x]=!!(attr&0x8000);
+                    /* Effects pass over a HUD tile that is redrawn later. */
+                    int sx=attr&0x800?w-1-dx:dx,sy=attr&0x1000?h-1-(line-y):line-y;
+                    front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|(((attr&2047)+(sx/8)*(h/8)+sy/8)&2047));
                     int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
                     tg2v_owners[x]=piece<0?65535:piece+1;
                 }
@@ -205,6 +215,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
         link=next;
     }
     int offset=((int)free_row->width-nw)/2;
+    tg2_effects_strip_row(v,line,nw,free_row,front,effect);
     /* A full no-removal reconstruction is checked against the engine's own
      * captured sprite channels, independently of colour/palette equality. */
 #ifdef GEN_ENABLE_TRACE
@@ -226,6 +237,6 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
     gvdp_compose_captured(free_row,indices);
     for(int x=0;x<nw;++x) {
         int k=x+offset;
-        out[x]=owner[x]==1?genesis_dac_cram_to_argb(v->cram[indices[k]&63],indices[k]>>6):native[x];
+        out[x]=owner[x]==1||effect[x]?genesis_dac_cram_to_argb(v->cram[indices[k]&63],indices[k]>>6):native[x];
     }
 }

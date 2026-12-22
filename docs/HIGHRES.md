@@ -1948,3 +1948,54 @@ scale 4 and 60-fps races On; it now exercises the approved default. Poles/specia
 culling is preserved. The initial three-track motion was approved; the bounded country inventory
 and Ayers rock checks are in §14.8. Full all-track coverage, S6 and real-platform
 performance remain open, along with the separate Ayers night-road diagnostic.
+
+## 16. S5 — HUD, weather and tunnels as vectors (task 46)
+
+At N× the race HUD, the rain and snow, and the tunnels are drawn as shapes, not
+as enlarged pixels. No filter and no new raster art is involved, car sprites
+are untouched, and nothing changes at 1×/Off or in 2P. All of it reads the
+displayed VDP state and writes host pixels (`tg2_hud.c`, `tg2_effects.c`), in
+this order: actors, tunnel, weather, HUD.
+
+### 16.1 HUD
+
+The game copies uncompressed HUD art from fixed ROM addresses to fixed VRAM
+tiles. Each piece (rev counter, digits, nitro, gears, damage, text, markers) is
+recognised by comparing the displayed tiles with that ROM art, then drawn from
+convex polygons with exact edge coverage. Colours come from each row's CRAM, so
+fades keep working. A piece is redrawn only when its state changes.
+
+- Anything unrecognised stays native, tile by tile. `tg2_video` reports it as
+  `hud_native_pieces`.
+- The circuit map follows the path of the "1P" marker (RAM `$2554`), pulled
+  taut within 0.6 pixel. It is accepted only if it matches the native map.
+- The gears use their own 1, 2 and 3, one pixel lower than the text font.
+- `TG2_HUD_VECTOR=0` shows the native HUD for comparison.
+
+### 16.2 Weather
+
+Rain and snow share one 512×256 plane-A map with 1,242 small rectangles, moved
+by a per-line horizontal scroll that is linear in the line number
+(`$8806`–`$8876`). Each rectangle becomes one straight streak (rain) or one
+rounded flake (snow) at that angle. A map with any other shape in it stays
+native.
+
+### 16.3 Tunnels
+
+A tunnel is a set of solid rectangles sized from a depth scale
+(`$BCFC`–`$CD70`), which the game truncates to whole pixels. Hooks at `$BD2C`,
+`$BEFE`, `$C46E`, `$CA78` and `$CBDE` latch the portal's centre and scale; they
+change no guest state. An edge gets its fraction back only when the latched
+projection reproduces its displayed pixel. At 60 fps the edges also move
+between the two real pictures; before, they jumped at 30 Hz. When both pictures
+do not show the same arrangement, the nearer one is used as it is.
+
+`TG2_EFFECTS_VECTOR=0` shows native weather and tunnels for comparison.
+
+### 16.4 Checks
+
+- `tools/test_hud_vectors.py`: every HUD state and all 64 circuit maps against
+  the ROM art, without a game instance. `--sheets` writes comparison pictures.
+- `tools/hud_vector_probe.py`: the same recognition in real races.
+
+Speech bubbles and other plain sprites are still native pixels.

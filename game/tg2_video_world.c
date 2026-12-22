@@ -204,7 +204,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             continue;
         unsigned a, b, ap = tg2v_pixel(v, ba, x - ha, line + va, &a);
         unsigned bp = tg2v_pixel(v, bb, x - hb, line + vb, &b), sp = sprites[x];
-        if (tg2v_hud_tile(a))
+        if (tg2v_hud_tile(a) || (vector && (a & 0x8000) && tg2_effects_stripped(line)))
             ap = 0;
         unsigned c = sp && (spr_attr[x] & 0x8000) ? sp :
                      ap && (a & 0x8000) ? ap : bp && (b & 0x8000) ? bp :
@@ -359,7 +359,7 @@ void tg2v_plane_a_margins(const GVDP *v, int line, const uint32_t *native,
 unsigned tg2v_weather_pixel(const GVDP *v, int line, int nx,
                               int ha, int va, unsigned ba) {
     int y = (line + va) & 511;
-    if (y < 128 || y >= 384) return 0;
+    if (y < 128 || y >= 384 || (tg2v_actor_free && tg2_effects_weather())) return 0;
     unsigned attr, ap = tg2v_pixel(v, ba, nx - ha, y, &attr);
     return (attr & 0x8000) ? ap : 0;
 }
