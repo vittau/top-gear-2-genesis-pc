@@ -178,7 +178,7 @@ def instruments(hud):
     for f in range(10):
         revs(0)                                 # shares the digits' upper tile
         hud.put(LEFT, 3, 10, 0xA108E + 8 + f * 64, 14)
-        yield f'digit {f}', (24, 8, 32, 24), hud.check(LEFT, 3, 1, 4, 3)
+        yield f'digit {f}', (24, 10, 32, 24), hud.check(LEFT, 3, 1, 4, 3)
     text = '0123456789STNDRHKM/PLAUO'
     for word in ('MANUAL', 'AUTO', 'MPH', 'KPH', 'LAP', 'ST', 'ND', 'RD', 'TH', '/'):
         for i, c in enumerate(word):

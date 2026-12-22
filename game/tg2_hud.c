@@ -135,9 +135,44 @@ static void cover_clear(void) {
         memset(&s_cover[y][s_clip.x0], 0,
                (size_t)(s_clip.x1 - s_clip.x0) * sizeof(float));
 }
-/* Union one convex polygon, grown by `grow` native pixels (mitred). */
-static void cover_polygon(const float *p, int count, double ox, double oy, double grow) {
-    double nx[24], ny[24], nc[24], area = 0;
+/* How far a point is outside a convex polygon (mitred distance; <= 0 in it). */
+static double polygon_distance(const float *p, int count, double x, double y) {
+    double lo = 1e9, hi = -1e9;
+    for (int i = 0; i < count; ++i) {
+        const float *a = p + i * 2, *b = p + ((i + 1) % count) * 2;
+        double dx = b[0] - a[0], dy = b[1] - a[1], len = hypot(dx, dy);
+        if (len < 1e-6) continue;
+        double side = (dx * (y - a[1]) - dy * (x - a[0])) / len;
+        lo = fmin(lo, side);
+        hi = fmax(hi, side);
+    }
+    return fmin(-lo, hi);                       /* either winding */
+}
+/* Another part of the glyph continues past corner (x, y) of part `p`, so it
+ * is not a corner of the finished glyph. If its mitred tip meets the outline
+ * of a separate part (the legs of M and N), it closes that gap and stays. */
+static int corner_continues(const float *shape, const float *p, int count,
+                            double x, double y, double tip_x, double tip_y, double grow) {
+    int continues = 0;
+    for (const float *q = shape; *q; q += 1 + (int)*q * 2) {
+        if (q + 1 == p) continue;
+        if (polygon_distance(q + 1, (int)*q, x, y) > 0.01) {
+            if (polygon_distance(q + 1, (int)*q, tip_x, tip_y) < grow + 0.01) return 0;
+            continue;
+        }
+        for (int k = 0; k < 16; ++k) {
+            double sx = x + 0.2 * cos((k + 0.5) * 0.39269908), sy = y + 0.2 * sin((k + 0.5) * 0.39269908);
+            continues |= polygon_distance(p, count, sx, sy) > 1e-4 && polygon_distance(q + 1, (int)*q, sx, sy) < 1e-4;
+        }
+    }
+    return continues;
+}
+/* Union one convex polygon, grown by `grow` native pixels. Corners are mitred,
+ * except where the glyph `shape` (or NULL) goes on: a square corner there
+ * would stick out of the outline of the chamfer or curve that follows. */
+static void cover_polygon(const float *shape, const float *p, int count, double ox, double oy, double grow) {
+    enum { CUTS = 3 };
+    double nx[24 * (CUTS + 1)], ny[24 * (CUTS + 1)], nc[24 * (CUTS + 1)], area = 0;
     double lo_x = 1e9, hi_x = -1e9, lo_y = 1e9, hi_y = -1e9;
     if (count > 24) return;
     for (int i = 0; i < count; ++i) {
@@ -156,6 +191,22 @@ static void cover_polygon(const float *p, int count, double ox, double oy, doubl
         ny[edges] = -dx / len;
         nc[edges] = nx[edges] * (a[0] + ox) + ny[edges] * (a[1] + oy) + grow;
         ++edges;
+    }
+    for (int i = 0, sides = edges; shape && grow > 0 && sides == count && i < count; ++i) {
+        const float *v = p + i * 2;
+        int before = (i + count - 1) % count;
+        double reach = grow / (1 + nx[before] * nx[i] + ny[before] * ny[i]);
+        if (!corner_continues(shape, p, count, v[0], v[1], v[0] + (nx[before] + nx[i]) * reach,
+                              v[1] + (ny[before] + ny[i]) * reach, grow)) continue;
+        for (int k = 1; k <= CUTS; ++k) {       /* a round join, as tangents */
+            double t = (double)k / (CUTS + 1);
+            double x = nx[before] * (1 - t) + nx[i] * t, y = ny[before] * (1 - t) + ny[i] * t, len = hypot(x, y);
+            if (len < 1e-6) continue;
+            nx[edges] = x / len;
+            ny[edges] = y / len;
+            nc[edges] = nx[edges] * (v[0] + ox) + ny[edges] * (v[1] + oy) + grow;
+            ++edges;
+        }
     }
     /* A mitre never reaches farther than the grown bounding box. */
     lo_x += ox - grow; hi_x += ox + grow; lo_y += oy - grow; hi_y += oy + grow;
@@ -178,11 +229,8 @@ static void cover_polygon(const float *p, int count, double ox, double oy, doubl
         }
 }
 static void cover_shape(const float *shape, double ox, double oy, double grow) {
-    while (*shape) {
-        int count = (int)*shape++;
-        cover_polygon(shape, count, ox, oy, grow);
-        shape += count * 2;
-    }
+    for (const float *p = shape; *p; p += 1 + (int)*p * 2)
+        cover_polygon(shape, p + 1, (int)*p, ox, oy, grow);
 }
 static void cover_line(double x0, double y0, double x1, double y1, double width) {
     double dx = x1 - x0, dy = y1 - y0, len = hypot(dx, dy);
@@ -190,7 +238,7 @@ static void cover_line(double x0, double y0, double x1, double y1, double width)
     double hx = -dy / len * width / 2, hy = dx / len * width / 2;
     const float p[8] = {(float)(x0 + hx), (float)(y0 + hy), (float)(x1 + hx), (float)(y1 + hy),
                         (float)(x1 - hx), (float)(y1 - hy), (float)(x0 - hx), (float)(y0 - hy)};
-    cover_polygon(p, 4, 0, 0, 0);
+    cover_polygon(NULL, p, 4, 0, 0, 0);
 }
 static void cover_disc(double x, double y, double radius) {
     int n = s_clip.n;

@@ -1970,6 +1970,9 @@ fades keep working. A piece is redrawn only when its state changes.
 - The circuit map follows the path of the "1P" marker (RAM `$2554`), pulled
   taut within 0.6 pixel. It is accepted only if it matches the native map.
 - The gears use their own 1, 2 and 3, one pixel lower than the text font.
+- Outlines have square corners only where the finished glyph has one. Where
+  another part of the glyph continues, the corner is rounded off, so nothing
+  sticks out of a chamfer.
 - `TG2_HUD_VECTOR=0` shows the native HUD for comparison.
 
 ### 16.2 Weather
