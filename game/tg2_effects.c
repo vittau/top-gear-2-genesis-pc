@@ -111,24 +111,24 @@ static void streak(const Tg2ActorCanvas *c, double x, double y0, double y1, doub
                    double slope, int round, unsigned label) {
     int n = c->scale;
     double tilt = hypot(1, slope), half = width / 2;
-    double reach = half * tilt + fabs(slope) * (y1 - y0) + 1;
-    int px0 = (int)floor((fmin(x, x + slope * (y1 - y0)) - reach) * n), px1 = (int)ceil((fmax(x, x + slope * (y1 - y0)) + reach) * n);
+    double reach = half * tilt + 1.0 / n;       /* ink and its soft edge */
     int py0 = (int)floor(y0 * n) - 1, py1 = (int)ceil(y1 * n) + 1;
-    if (px0 < 0) px0 = 0;
-    if (px1 > c->width) px1 = c->width;
     if (py0 < 0) py0 = 0;
     if (py1 > c->rows * n) py1 = c->rows * n;
     for (int py = py0; py < py1; ++py) {
         int row = py / n;
-        uint32_t colour = genesis_dac_cram_to_argb(c->state[row].cram[label], 0);
         double y = (py + 0.5) / n;
+        double in = round ? fmax(y0 + half, fmin(y1 - half, y)) : y;
+        double centre = x + slope * (in - y0), ends = fmax(y0 - y, y - y1);
+        int px0 = (int)floor((centre - reach) * n), px1 = (int)ceil((centre + reach) * n);
+        if (px0 < 0) px0 = 0;
+        if (px1 > c->width) px1 = c->width;
+        if (px0 >= px1) continue;
+        uint32_t colour = genesis_dac_cram_to_argb(c->state[row].cram[label], 0);
         uint32_t *out = c->pixels + (size_t)py * c->stride;
         for (int px = px0; px < px1; ++px) {
-            double dx = (px + 0.5) / n - (x + slope * (y - y0)), d;
-            if (round) {
-                double in = fmax(y0 + half, fmin(y1 - half, y));
-                d = hypot((px + 0.5) / n - (x + slope * (in - y0)), y - in) - half;
-            } else d = fmax(fabs(dx) / tilt - half, fmax(y0 - y, y - y1));
+            double dx = (px + 0.5) / n - centre;
+            double d = round ? sqrt(dx * dx + (y - in) * (y - in)) - half : fmax(fabs(dx) / tilt - half, ends);
             double a = 0.5 - d * n;
             if (a <= 0 || in_front(c, row, px)) continue;
             out[px] = blend(out[px], colour, a > 1 ? 1 : a);
