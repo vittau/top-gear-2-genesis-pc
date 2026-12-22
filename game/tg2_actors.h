@@ -109,9 +109,10 @@ typedef struct Tg2ActorCanvas {
     const unsigned char *row_ok;            /* row was rendered actor-free  */
     const struct Tg2RowState *state;        /* per native row (palette)     */
 } Tg2ActorCanvas;
-/* Paint the prepared actors far to near into the finished N x picture. */
-void tg2_actors_paint(const Tg2ActorCanvas *canvas);
-/* Cars of the last paint drawn as vectors, and projected ones left as pixels. */
+/* Paint the prepared actors far to near into the finished N x picture:
+ * everything but the player's resting vector car, then (player = 1) that car. */
+void tg2_actors_paint(const Tg2ActorCanvas *canvas, int player);
+/* Cars of the last paint drawn as vectors, and visible sprite cars left as pixels. */
 void tg2_actors_cars(unsigned *vector, unsigned *native);
 /* JSON array of the prepared actors and the last paint's results. */
 int tg2_actors_json(char *out, int capacity);

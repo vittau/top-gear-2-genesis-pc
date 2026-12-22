@@ -348,10 +348,9 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
         return compound;
     compound = -1;
     int pole = pole_kind(kind) && marker == 0xFFFE && poles_enabled();
-    /* The player's car keeps its native place and size; only its drawing can
-     * change, so it needs no projection. */
     int player = record >= 0xFF8E94 && marker == tg2_ram16(0x17D6);
-    if ((!player && (!path || pending.record != record || ((pending.d1 ^ g_cpu.D[1]) & 65535))) ||
+    int projected = path && pending.record == record && !((pending.d1 ^ g_cpu.D[1]) & 65535);
+    if ((!player && !projected) ||
         tg2_ram16(0x189E) || (marker == 0xFFFE && !pole) || marker == 0xFD66 ||
         kind == 0x82 || (pole_kind(kind) && !pole) ||
         kind == 0x8A || kind == 0xF8 || kind == 0xF9 || kind == 0xFC || kind == 0xFD ||
@@ -362,7 +361,7 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     a.car = record >= 0xFF8E94; a.guest_model = g_cpu.D[7] & 255;
     unsigned level = a.guest_model;
     a.player = (unsigned char)player;
-    a.model = player ? a.guest_model : a.car ? car_model(a.guest_model, &level) : tabulated(kind) || pole ? 0 : a.guest_model;
+    a.model = player && !projected ? a.guest_model : a.car ? car_model(a.guest_model, &level) : tabulated(kind) || pole ? 0 : a.guest_model;
     a.fallback = !a.car && !tabulated(kind) && !pole ? 1 : 0;
     a.compound = (unsigned char)pole;
     a.level = level; a.scale = tg2_ram16(0x17E0);
@@ -413,7 +412,11 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     double reference = projection_reference(a.car);
     a.continuous = reference > 0 ? a.projection / reference : 0;
     if (player) {
-        a.x = a.gx; a.y = a.gy; a.continuous = 0; a.clip = 32767;
+        /* While the opening camera closes in, the player's car is a distant
+         * car like any rival. It then rests at depth 0 at its native size,
+         * where the projection is already above 1. */
+        if (!projected || a.depth <= 0) { a.x = a.gx; a.y = a.gy; a.clip = 32767; }
+        a.continuous = projected ? fmin(1, a.continuous) : 1;
     }
     unsigned start = set->piece_count;
     if (pole) {
@@ -777,8 +780,11 @@ static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
     }
 }
 void tg2_actors_cars(unsigned *vector, unsigned *native) { *vector=vector_cars; *native=native_cars; }
-void tg2_actors_paint(const Tg2ActorCanvas *c) {
-    vector_cars=native_cars=0;
+/* At rest (depth 0) the player's car stands in front of the tunnel walls and
+ * the weather, which are painted between the two calls. While the opening
+ * camera closes in it is one of the distant cars. */
+void tg2_actors_paint(const Tg2ActorCanvas *c, int player) {
+    if (!player) vector_cars=native_cars=0;
 #ifdef GEN_ENABLE_TRACE
     static int trace_checked;
     static FILE *trace;
@@ -791,12 +797,15 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
     }
 #endif
     for (unsigned i=0;i<prepared_count;++i) {
+        const Tg2Actor *own=&prepared[i].actor;
+        if ((own->player && prepared[i].vector && own->depth<=0)!=player) continue;
         Prepared *p=&prepared[i]; p->pixels=p->native_blocked=p->pole_blocked=p->pole_overpaint=0;
         const Tg2Actor *a=&p->actor;
 #ifdef GEN_ENABLE_TRACE
         if(a->fallback) {++totals.fallbacks;if(a->fallback<8)++totals.reasons[a->fallback];}
 #endif
         if (!p->promoted) {
+            if (a->car && p->inside) ++native_cars;
 #ifdef GEN_ENABLE_TRACE
             ++totals.native;
 #endif

@@ -1120,8 +1120,9 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
     const unsigned short *front[TG2_HIGHRES_ROWS];
     for(int y=0;y<native_h;++y){occluder[y]=s_actor_occluder[y];front[y]=s_actor_front[y];}
     Tg2ActorCanvas actors={pixels,stride,width,scale,w1,origin,native_h,occluder,front,s_actor_row_ok,s_rows};
-    tg2_actors_paint(&actors);
+    tg2_actors_paint(&actors, 0);
     tg2_effects_paint(&actors);
+    tg2_actors_paint(&actors, 1);
     tg2_hud_paint(&actors);
 #ifdef GEN_ENABLE_TRACE
     nx_audit_write(frame, scale, w1, native_w);

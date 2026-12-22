@@ -2014,13 +2014,18 @@ filter and no raster art is involved.
 - A model is replaced only when its pixels are exactly one of the known
   drawings; anything else stays native.
 - Rivals keep their S4 position and size. The player's car keeps its native
-  place and size.
+  place and size once it is at rest. While the opening camera closes in, it is
+  projected like a rival; that projection passes 1 just before the car settles,
+  so it is capped at 1.
+- At rest the player's car is painted after the tunnel walls and the weather,
+  because its native art has priority over them.
 - The player's car has two native forms. With weather, a tunnel or the start
   banner it is a sprite; otherwise it is plane-A art, always at column 44, row 7
   of the map. Both are recognised, and the plane-A one is taken out of the
   native rows (`tg2_actors_strip_plane_car`).
 - The rolling tyres are two raw sprites (tiles `$18F` and `$192`) of single
-  black pixels. The vector car draws the same marks as slanted grooves.
+  black pixels. The vector car draws the same marks as slanted grooves. The
+  nitro flame uses the same tiles in colours 11 and 12 and stays native.
 - The checkered pixels under the car become a half-transparent shadow.
 - `TG2_CAR_VECTOR=0` shows the native cars for comparison. `tg2_video` reports
   `vector_cars` and `native_cars`.

@@ -207,7 +207,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                     front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|(((attr&2047)+(sx/8)*(h/8)+sy/8)&2047));
                     int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
                     int tread=piece<0 && (attr==0x818F || attr==0x898F || attr==0x8192 || attr==0x8992) &&
-                        sz==8 && y>=190;
+                        sz==8 && y>=190 && (c&15)==5;      /* 11 and 12: the nitro flame */
                     tg2v_owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
                 }
             }
