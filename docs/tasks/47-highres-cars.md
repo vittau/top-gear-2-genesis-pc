@@ -21,7 +21,7 @@ pixels keep their colour, and the rest are on slanted edges.
 |---|---|
 | Six races, dry, rain and snow (`tools/hud_vector_probe.py`) | No car left native; manifests empty |
 | CPU at 4×, 16:9, 60 fps (development Mac) | About 1 ms more per frame |
-| Stock regression and two-player check | REGRESSION_RESULT |
+| Stock regression and two-player check | All picture and audio hashes match; 7901 two-player frames identical at 1× and 4× |
 
 Not verified: a real Steam Deck. Speech bubbles and other plain sprites are
 still native pixels.
