@@ -3,6 +3,7 @@
  * work RAM and ROM at audited instruction boundaries; nothing is written back
  * to the guest. */
 #include "tg2_actors.h"
+#include "tg2_cars.h"
 #include "genesis_runtime.h"
 #include "tg2_memory.h"
 #include "tg2_highres.h"
@@ -347,18 +348,21 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
         return compound;
     compound = -1;
     int pole = pole_kind(kind) && marker == 0xFFFE && poles_enabled();
-    if (!path || pending.record != record || ((pending.d1 ^ g_cpu.D[1]) & 65535) ||
+    /* The player's car keeps its native place and size; only its drawing can
+     * change, so it needs no projection. */
+    int player = record >= 0xFF8E94 && marker == tg2_ram16(0x17D6);
+    if ((!player && (!path || pending.record != record || ((pending.d1 ^ g_cpu.D[1]) & 65535))) ||
         tg2_ram16(0x189E) || (marker == 0xFFFE && !pole) || marker == 0xFD66 ||
         kind == 0x82 || (pole_kind(kind) && !pole) ||
         kind == 0x8A || kind == 0xF8 || kind == 0xF9 || kind == 0xFC || kind == 0xFD ||
-        !valid_pointer(record) ||
-        (record >= 0xFF8E94 && tg2_ram16(0x1878) == tg2_ram16(0x17D6))) { ++set->native_objects; return -1; }
+        !valid_pointer(record)) { ++set->native_objects; return -1; }
     if (set->count == TG2_MAX_ACTORS) { ++set->dropped; return -1; }
     Tg2Actor a = {0};
     a.record = record; a.kind = kind; a.path = path;
     a.car = record >= 0xFF8E94; a.guest_model = g_cpu.D[7] & 255;
     unsigned level = a.guest_model;
-    a.model = a.car ? car_model(a.guest_model, &level) : tabulated(kind) || pole ? 0 : a.guest_model;
+    a.player = (unsigned char)player;
+    a.model = player ? a.guest_model : a.car ? car_model(a.guest_model, &level) : tabulated(kind) || pole ? 0 : a.guest_model;
     a.fallback = !a.car && !tabulated(kind) && !pole ? 1 : 0;
     a.compound = (unsigned char)pole;
     a.level = level; a.scale = tg2_ram16(0x17E0);
@@ -408,6 +412,9 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     a.first_piece = piece_index;
     double reference = projection_reference(a.car);
     a.continuous = reference > 0 ? a.projection / reference : 0;
+    if (player) {
+        a.x = a.gx; a.y = a.gy; a.continuous = 0; a.clip = 32767;
+    }
     unsigned start = set->piece_count;
     if (pole) {
         /* The pole record itself has no mapping; its parts do. */
@@ -447,6 +454,8 @@ typedef struct {
 typedef struct {
     Tg2Actor actor;
     int art, promoted;
+    const Tg2CarArt *vector; /* the car's vector drawing, or NULL          */
+    int mirror;
     int head;            /* compound pole: head art layered over `art` (-1) */
     double head_dy;      /* its base, model-0 texels above the anchor       */
     float size, stepped_size;
@@ -457,8 +466,8 @@ typedef struct {
     int draw_origin, draw_scale;
     int box[4], guest_box[4];
 } Prepared;
-static Art art_cache[TG2_MAX_ACTORS * 2];
-static Prepared prepared[TG2_MAX_ACTORS];
+static Art art_cache[TG2_MAX_ACTORS * 2 + 1];      /* + the plane-A car */
+static Prepared prepared[TG2_MAX_ACTORS + 1];
 static unsigned art_count, prepared_count;
 static unsigned char native_kind[2048];
 void tg2_actors_note_native(unsigned piece, unsigned kind) {
@@ -556,7 +565,75 @@ static float actor_size_policy(float stepped, double projected, int *selected) {
     *selected = continuous && projected > 0;
     return *selected ? projected : stepped;
 }
+/* The player's car on plane A: always the 8x4 cells at column 44, row 7 of
+ * the map. Where it stands comes from the scroll of the rows that show it. */
+enum { CAR_X = 352, CAR_Y = 56, CAR_W = 64, CAR_H = 32 };
+static struct { int on, seen, x, y, index; unsigned char texels[CAR_H][CAR_W]; } plane_car;
+static int plane_scroll(const GVDP *v, int line) {
+    int mode = v->reg[11] & 3, y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
+    return (int)(tg2_word(v->vram, ((v->reg[13] & 63u) << 10) + (unsigned)y * 4) & 511);
+}
+static void prepare_plane_car(const GVDP *v) {
+    plane_car.on = 0;
+    if (tg2_highres_scale() < 2 || art_count > TG2_MAX_ACTORS * 2 || !(v->reg[1] & 64)) return;
+    unsigned names = (v->reg[2] & 56u) << 10;
+    int lx = CAR_W, ly = CAR_H, rx = 0, ry = 0;
+    for (int y = 0; y < CAR_H; ++y) {
+        for (int x = 0; x < CAR_W; ++x) {
+            unsigned a = tg2_word(v->vram, names + (unsigned)((CAR_Y + y) / 8 * 64 + (CAR_X + x) / 8) * 2);
+            if (!(a & 0x8000)) return;
+            unsigned px = (unsigned)x & 7, py = (unsigned)y & 7;
+            if (a & 0x800) px ^= 7;
+            if (a & 0x1000) py ^= 7;
+            unsigned b = v->vram[((a & 2047) * 32 + py * 4 + px / 2) & 65535], c = px & 1 ? b & 15 : b >> 4;
+            plane_car.texels[y][x] = (unsigned char)(c ? c | ((a >> 9) & 48) | 128 : 0);
+            if (!c) continue;
+            if (x < lx) lx = x;
+            if (y < ly) ly = y;
+            if (x + 1 > rx) rx = x + 1;
+            if (y + 1 > ry) ry = y + 1;
+        }
+    }
+    if (rx <= lx || ry <= ly) return;
+    int w = rx - lx, h = ry - ly, mirror;
+    unsigned char *texels = malloc((size_t)w * (size_t)h);
+    if (!texels) return;
+    for (int y = 0; y < h; ++y) memcpy(texels + y * w, &plane_car.texels[ly + y][lx], (size_t)w);
+    const Tg2CarArt *vector = tg2_car_vector(texels, w, h, &mirror);
+    if (!vector) { free(texels); return; }
+    plane_car.on = 1; plane_car.seen = 0;
+    plane_car.index = (int)prepared_count;
+    Prepared *p = &prepared[prepared_count++];
+    memset(p, 0, sizeof *p);
+    p->actor.car = p->actor.player = p->actor.high = 1;
+    p->actor.clip = 32767;
+    p->vector = vector; p->mirror = mirror; p->head = -1;
+    p->size = p->stepped_size = 1;              /* promoted by its first row */
+    p->art = (int)art_count;
+    art_cache[art_count++] = (Art){0, ~0u, lx - CAR_W / 2, ly - CAR_H, w, h, texels};
+}
+void tg2_actors_strip_plane_car(const GVDP *v, int line, int nw, GVDPRasterRow *row,
+                                const unsigned char *hi, unsigned short *owners, unsigned char *changed) {
+    int y = ((line + (int)(v->vsram[0] & 511)) & 511) - CAR_Y, offset = ((int)row->width - nw) / 2;
+    if (!plane_car.on || y < 0 || y >= CAR_H) return;
+    int left = ((CAR_X + plane_scroll(v, line) + 128) & 511) - 128;
+    if (left <= -CAR_W || left >= nw) return;
+    if (!plane_car.seen) {
+        Prepared *p = &prepared[plane_car.index];
+        plane_car.seen = 1; plane_car.x = left; plane_car.y = line - y;
+        p->actor.x = left + CAR_W / 2; p->actor.y = plane_car.y + CAR_H;
+        p->promoted = 1;
+    } else if (left != plane_car.x || line - y != plane_car.y) return;
+    for (int x = 0; x < CAR_W; ++x) {
+        int at = plane_car.x + x;
+        if (at < 0 || at >= nw || !plane_car.texels[y][x]) continue;
+        row->plane_a[at + offset] = 0;
+        changed[at] = 1;
+        if (!hi[at]) owners[at] = 0;
+    }
+}
 void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
+    plane_car.on=0;
     for (unsigned i=0;i<art_count;++i) free(art_cache[i].texels);
     art_count=prepared_count=0; prepared_set=set;
     memset(native_kind,0,sizeof native_kind);
@@ -587,6 +664,8 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
         p->size=actor_size_policy(p->size,a->fallback?0:a->continuous,&p->continuous_size);
         /* The composite's height was built for the continuous size. */
         if (a->compound) { p->size=(float)a->continuous; p->continuous_size=1; }
+        if (a->car) p->vector=tg2_car_vector(art_cache[model].texels,art_cache[model].w,art_cache[model].h,&p->mirror);
+        if (a->player && !p->vector) continue;     /* stays native */
         p->art=model; p->promoted=1;
         for(int n=0;n<g->w*g->h;++n) if(g->texels[n]) {
             p->guest_palettes|=1u<<((g->texels[n]>>4)&3);
@@ -601,6 +680,7 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
             }
         }
     }
+    prepare_plane_car(v);
 }
 unsigned tg2_actors_dropped(void) { return prepared_set?prepared_set->dropped:0; }
 unsigned tg2_actors_native_objects(void) { return prepared_set?prepared_set->native_objects:0; }
@@ -618,7 +698,87 @@ void tg2_actors_note_sat(int index, unsigned pieces, unsigned inside, unsigned m
         prepared[index].actor.fallback=!pieces?6:position_mismatches?7:5;
     }
 }
+static unsigned vector_cars, native_cars;
+/* A car's vector drawing: exact shapes averaged over each output pixel, about
+ * four samples across, with the palette line and priority of its sprites. */
+static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
+    const Tg2Actor *a=&p->actor; const Tg2CarArt *art=p->vector;
+    double k=p->size*c->scale, ax=(a->x+c->origin)*c->scale, ay=a->y*c->scale;
+    int sw=art->width*TG2_CAR_SAMPLES, sh=art->height*TG2_CAR_SAMPLES;
+    double unit=TG2_CAR_SAMPLES/k;              /* samples per output pixel */
+    int taps=(int)ceil(fmin(unit,4)); double gap=unit/taps;
+    unsigned attr=0;
+    for (int n=0;n<m->w*m->h && !attr;++n) attr=m->texels[n]&0xB0u ? m->texels[n] : 0;
+    int high=attr>>7, base=attr&48;
+    int x0=(int)floor(ax+m->x0*k), x1=(int)ceil(ax+(m->x0+m->w)*k);
+    int y0=(int)floor(ay+m->y0*k), y1=(int)ceil(ay+(m->y0+m->h)*k);
+    p->box[0]=x0;p->box[1]=y0;p->box[2]=x1;p->box[3]=y1;
+    if (x0<0)x0=0; if (x1>c->width)x1=c->width;
+    if (y0<0)y0=0; if (y1>c->rows*c->scale)y1=c->rows*c->scale;
+    for (int y=y0;y<y1;++y) {
+        int row=y/c->scale;
+        if (!c->row_ok[row] || y+0.5>=a->clip*c->scale) continue;
+        uint32_t pal[16];
+        for (int n=0;n<16;++n) pal[n]=genesis_dac_cram_to_argb(c->state[row].cram[base+(n==TG2_CAR_SHADOW?5:n)],0);
+        double top=((y-ay)/k-m->y0)*TG2_CAR_SAMPLES;
+        const unsigned char *rows[4]; int whole=1;
+        for (int j=0;j<taps;++j) {
+            int sy=(int)floor(top+(j+0.5)*gap);
+            rows[j]=sy>=0 && sy<sh ? art->samples+(size_t)sy*sw : NULL;
+            whole&=rows[j]!=NULL;
+        }
+        uint32_t *line=c->pixels+(size_t)y*c->stride;
+        for (int x=x0;x<x1;++x) {
+            int col=x/c->scale; unsigned front=c->front[row][col];
+            if (c->occluder[row][col] && !high) continue;
+            int tread=front==TG2_FRONT_TREAD && a->player;
+            int blocked=!tread && front && front-1>=a->first_piece;
+            double left=((x-ax)/k-m->x0)*TG2_CAR_SAMPLES;
+            int at[4], inside=whole;
+            for (int i=0;i<taps;++i) {
+                int sx=(int)floor(left+(i+0.5)*gap);
+                at[i]=sx<0 || sx>=sw ? -1 : p->mirror ? sw-1-sx : sx;
+                inside&=at[i]>=0;
+            }
+            /* Most pixels lie within one flat colour. */
+            if (inside && !tread) {
+                unsigned t=rows[0][at[0]]; int same=1;
+                for (int j=0;j<taps && same;++j) for (int i=0;i<taps;++i) same&=rows[j][at[i]]==t;
+                if (same && !t) continue;
+                if (same && t!=TG2_CAR_SHADOW) {
+                    if (blocked) ++p->native_blocked;
+                    else { line[x]=0xFF000000u|pal[t]; ++p->pixels; }
+                    continue;
+                }
+            }
+            unsigned rgb[3]={0}, alpha=0;       /* in half samples */
+            for (int j=0;j<taps;++j) {
+                if (!rows[j]) continue;
+                for (int i=0;i<taps;++i) {
+                    if (at[i]<0) continue;
+                    unsigned t=rows[j][at[i]], weight=t==TG2_CAR_SHADOW?1:2;
+                    if (!t) continue;
+                    if (tread && t==14) {
+                        /* A groove across this native pixel, leaning outwards. */
+                        double u=(x+(i+0.5)/taps)/c->scale-col-0.5, v=(y+(j+0.5)/taps)/c->scale-row-0.5;
+                        if (fabs(u-(x<ax?0.5:-0.5)*v)<0.3) t=5;
+                    }
+                    alpha+=weight;
+                    for (int ch=0;ch<3;++ch) rgb[ch]+=((pal[t]>>(ch*8))&255)*weight;
+                }
+            }
+            if (!alpha) continue;
+            if (blocked) {++p->native_blocked;continue;}
+            unsigned all=2u*taps*taps, color=0xFF000000u;
+            for (int ch=0;ch<3;++ch)
+                color|=((rgb[ch]+((line[x]>>(ch*8))&255)*(all-alpha)+all/2)/all)<<(ch*8);
+            line[x]=color; ++p->pixels;
+        }
+    }
+}
+void tg2_actors_cars(unsigned *vector, unsigned *native) { *vector=vector_cars; *native=native_cars; }
 void tg2_actors_paint(const Tg2ActorCanvas *c) {
+    vector_cars=native_cars=0;
 #ifdef GEN_ENABLE_TRACE
     static int trace_checked;
     static FILE *trace;
@@ -653,6 +813,8 @@ void tg2_actors_paint(const Tg2ActorCanvas *c) {
         const Art *m=&art_cache[p->art], *h=p->head>=0?&art_cache[p->head]:NULL;
         double k=p->size*c->scale, ax=(a->x+c->origin)*c->scale, ay=a->y*c->scale;
         p->drawn_x=ax;p->drawn_y=ay;p->draw_origin=c->origin;p->draw_scale=c->scale;
+        if (a->car) { if (p->vector) ++vector_cars; else ++native_cars; }
+        if (p->vector) { paint_car(c,p,m); goto traced; }
         double radius=fmax(1,1/k)*0.5;
         /* A compound pole: `m` is its shaft (or, alone, its head) and `h`
          * the head layered over it at a fractional offset. */

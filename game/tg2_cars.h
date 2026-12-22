@@ -1,0 +1,24 @@
+/* tg2_cars.h — the cars redrawn as vectors at N x (docs/HIGHRES.md §17). */
+#pragma once
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { TG2_CAR_SAMPLES = 24, TG2_CAR_SHADOW = 15 };   /* samples per native pixel */
+
+/* One drawing: palette-line colour per sample (0 = clear, TG2_CAR_SHADOW =
+ * half-transparent ground shadow), row by row. */
+typedef struct Tg2CarArt {
+    int width, height;          /* native pixels */
+    const unsigned char *samples;
+} Tg2CarArt;
+
+/* The vector drawing for a native car model given as w*h texels (low nibble =
+ * colour), or NULL when it is not one of the three known drawings. *mirror is
+ * set when the model is the mirrored drawing. TG2_CAR_VECTOR=0 disables. */
+const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *mirror);
+
+#ifdef __cplusplus
+}
+#endif

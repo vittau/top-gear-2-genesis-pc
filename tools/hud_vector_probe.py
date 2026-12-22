@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check the N x vector HUD and effects on real races (task 46).
+"""Check the N x vector HUD, effects and cars on real races (tasks 46, 47).
 
 Boots each requested race headless and uncapped, drives it for a moment and
 reads the renderer's own counters: a HUD piece the vectors do not recognise
 stays native and is counted in `hud_native_pieces`. A race passes when every
-piece was recognised, the circuit map included, and all execution manifests are
+piece was recognised, the circuit map included, the player's car and every
+projected rival were vectors in every sample, and all execution manifests are
 empty. One runtime at a time; a race takes a few seconds.
 
   python3 tools/hud_vector_probe.py --races 0-15 --out build/hud-vector
@@ -33,7 +34,7 @@ def check(index: int, a) -> dict:
     out = (a.out / f'race-{index:02d}').resolve()
     r = Runner(port=a.port, out=out, exe=a.exe, rom=a.rom, widescreen='16:9', uncapped=True,
                env_extra={'TG2_HIGHRES_SCALE': str(a.scale)})
-    worst, seen, frames = 0, {}, 0
+    worst, seen, frames, fewest, plain = 0, {}, 0, 99, 0
     r.start()
     try:
         state, _ = readme_shots.enter_race(r, out, index // 4, index % 4)
@@ -48,14 +49,16 @@ def check(index: int, a) -> dict:
             if extra[0]['hud_vector_tiles']:
                 frames += 1
                 worst = max(worst, extra[0]['hud_native_pieces'])
+                fewest = min(fewest, extra[0]['vector_cars'])
+                plain = max(plain, extra[0]['native_cars'])
             seen = extra[0]
         r.screenshot('shot.png')
     finally:
         r.stop()
     manifests = manifest_counts(out)
-    return dict(race=index, frames=frames, native_pieces=worst, weather=seen.get('weather_particles'),
+    return dict(race=index, frames=frames, native_pieces=worst, fewest_vector_cars=fewest, native_cars=plain, weather=seen.get('weather_particles'),
                 tunnels=seen.get('tunnel_pictures'), manifests=manifests,
-                ok=frames > 0 and worst == 0 and not any(manifests.values()))
+                ok=frames > 0 and worst == 0 and fewest > 0 and plain == 0 and not any(manifests.values()))
 
 
 def main() -> int:

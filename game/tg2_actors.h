@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 struct GVDP;
+struct GVDPRasterRow;
 struct Tg2RowState;
 
 enum { TG2_MAX_ACTORS = 160, TG2_MAX_MODEL_PIECES = 1280 };
@@ -42,6 +43,7 @@ typedef struct Tg2Actor {
     unsigned char kind, guest_model, model, level, path, high, fallback, car;
     unsigned char compound;
     unsigned char mixed;        /* in a synthesized 60 fps picture          */
+    unsigned char player;       /* the player's own car: vector or native    */
     /* Compound poles: the scale for their height (see pole_art). */
     double height_scale;
 } Tg2Actor;
@@ -73,6 +75,12 @@ void tg2_actors_reset(void);
  * displayed set from the displayed VRAM and fix each actor's size. A NULL set
  * clears the prepared picture. */
 void tg2_actors_prepare(const struct GVDP *v, const Tg2ActorSet *set);
+/* In dry races the player's car is not a sprite: it is plane-A art. Take it
+ * out of a captured native row when it is painted as a vector. changed[x] is
+ * set there, and low-priority sprites it covered (hi[x] = 0) no longer own
+ * the pixel. */
+void tg2_actors_strip_plane_car(const struct GVDP *v, int line, int nw, struct GVDPRasterRow *row,
+                                const unsigned char *hi, unsigned short *owners, unsigned char *changed);
 /* Whether actor `index` of the prepared set will be painted (its native
  * sprites may then be removed from the row). */
 int tg2_actors_promoted(int index);
@@ -89,6 +97,10 @@ void tg2_actors_note_native(unsigned piece, unsigned kind);
 int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
                               int x, int y, unsigned attr, unsigned size);
 
+/* Canvas `front` value of the player's rolling-tyre marks: the raw 24x8
+ * sprites at tiles $18F and $192, which paint single black pixels over the
+ * tyres. A vector car draws them itself. */
+enum { TG2_FRONT_TREAD = 65534 };
 typedef struct Tg2ActorCanvas {
     uint32_t *pixels;
     int stride, width, scale, w1, origin, rows;
@@ -99,6 +111,8 @@ typedef struct Tg2ActorCanvas {
 } Tg2ActorCanvas;
 /* Paint the prepared actors far to near into the finished N x picture. */
 void tg2_actors_paint(const Tg2ActorCanvas *canvas);
+/* Cars of the last paint drawn as vectors, and projected ones left as pixels. */
+void tg2_actors_cars(unsigned *vector, unsigned *native);
 /* JSON array of the prepared actors and the last paint's results. */
 int tg2_actors_json(char *out, int capacity);
 int tg2_actors_stats_json(char *out, int capacity);

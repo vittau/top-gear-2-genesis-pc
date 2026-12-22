@@ -2002,3 +2002,25 @@ do not show the same arrangement, the nearer one is used as it is.
 - `tools/hud_vector_probe.py`: the same recognition in real races.
 
 Speech bubbles and other plain sprites are still native pixels.
+
+## 17. Cars as vectors (task 47)
+
+Every car in a race uses the same three drawings (straight, half turn, turn),
+mirrored for the other side; only the palette line differs. `tg2_cars.c` redraws
+them by hand as flat polygons in the game's own colour indices, so paints, night
+and fades keep working. Smaller cars are the same drawings scaled down. No
+filter and no raster art is involved.
+
+- A model is replaced only when its pixels are exactly one of the known
+  drawings; anything else stays native.
+- Rivals keep their S4 position and size. The player's car keeps its native
+  place and size.
+- The player's car has two native forms. With weather, a tunnel or the start
+  banner it is a sprite; otherwise it is plane-A art, always at column 44, row 7
+  of the map. Both are recognised, and the plane-A one is taken out of the
+  native rows (`tg2_actors_strip_plane_car`).
+- The rolling tyres are two raw sprites (tiles `$18F` and `$192`) of single
+  black pixels. The vector car draws the same marks as slanted grooves.
+- The checkered pixels under the car become a half-transparent shadow.
+- `TG2_CAR_VECTOR=0` shows the native cars for comparison. `tg2_video` reports
+  `vector_cars` and `native_cars`.

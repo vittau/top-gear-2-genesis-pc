@@ -1,0 +1,27 @@
+# Task 47: high-resolution cars
+
+**Status: implemented on `highres-cars`, waiting for the owner's visual check**
+(owner request, 2026-12-22). This lifts task 46's rule that cars stay as they
+are.
+
+## Owner rules
+
+- Same approach as the HUD: sharp vectors, no smoothing filter.
+- Mix an algorithmic check with hand-adjusted vectors until the result is
+  consistent with the original art.
+- The four grey exhaust pixels stand for perfect circles.
+
+## Result
+
+Design: [HIGHRES.md §17](../HIGHRES.md). The three drawings were made by hand
+and compared pixel by pixel with the originals: 93.6% to 95.4% of the native
+pixels keep their colour, and the rest are on slanted edges.
+
+| Check | Result |
+|---|---|
+| Six races, dry, rain and snow (`tools/hud_vector_probe.py`) | No car left native; manifests empty |
+| CPU at 4×, 16:9, 60 fps (development Mac) | About 1 ms more per frame |
+| Stock regression and two-player check | REGRESSION_RESULT |
+
+Not verified: a real Steam Deck. Speech bubbles and other plain sprites are
+still native pixels.

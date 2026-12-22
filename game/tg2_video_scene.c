@@ -206,7 +206,9 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                     int sx=attr&0x800?w-1-dx:dx,sy=attr&0x1000?h-1-(line-y):line-y;
                     front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|(((attr&2047)+(sx/8)*(h/8)+sy/8)&2047));
                     int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
-                    tg2v_owners[x]=piece<0?65535:piece+1;
+                    int tread=piece<0 && (attr==0x818F || attr==0x898F || attr==0x8192 || attr==0x8992) &&
+                        sz==8 && y>=190;
+                    tg2v_owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
                 }
             }
             budget-=w;if(budget<=0)break;
@@ -216,6 +218,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
     }
     int offset=((int)free_row->width-nw)/2;
     tg2_effects_strip_row(v,line,nw,free_row,front,effect);
+    tg2_actors_strip_plane_car(v,line,nw,free_row,hi,tg2v_owners,effect);
     /* A full no-removal reconstruction is checked against the engine's own
      * captured sprite channels, independently of colour/palette equality. */
 #ifdef GEN_ENABLE_TRACE
