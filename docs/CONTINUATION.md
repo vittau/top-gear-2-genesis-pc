@@ -47,8 +47,9 @@ S3, S4, continuous actor growth and the road smoothing were owner-approved;
 they are not unfinished assignments. Internal resolution defaults to 1×;
 2×/3×/4× remains experimental and requires a restart. HUD/sky/poles/special
 artwork retain native detail. The owner has played Linux, Apple Silicon macOS
-and the Deck tarball; Windows/Intel macOS still lack real-device playtests.
-Physical trigger testing and Deck N× performance remain unverified. Preserve
+and the Deck tarball, and confirmed on 2026-12-22 that Deck performance and
+the RT/LT triggers are fine; Windows/Intel macOS still lack an owner playtest.
+Preserve
 the Deck user's extracted tarball folder, ROM/settings/saves and existing Steam
 shortcut; do not require migration to AppImage.
 
@@ -86,9 +87,11 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   night. The owner found the road visually correct; the audit also fails with
   actors disabled. Compare failing 1×/N× rows before changing a renderer or
   threshold.
-- High-resolution S5 (HUD/effects/weather/tunnel art), S6 (full combined N×/
-  60-fps temporal qualification) and S7 (live scale changes) remain separate.
-  See [HIGHRES.md](HIGHRES.md) and [ROADMAP.md](ROADMAP.md).
+- **High-resolution S5 (HUD/effects/weather/tunnel art) — task 46: in
+  progress** (owner request, 2026-12-22). See
+  [task 46](tasks/46-highres-s5.md). S6 (full combined N×/60-fps temporal
+  qualification) and S7 (live scale changes) remain separate. See
+  [HIGHRES.md](HIGHRES.md) and [ROADMAP.md](ROADMAP.md).
 - [NTSC/scanlines, task 28](tasks/28-ntsc-scanlines.md): owner-paused; the licence
   decision remains a gate before adding Blargg-derived code. Its old patch
   number reservations predate Phase C; use the current patch README if resumed.

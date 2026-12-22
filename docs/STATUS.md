@@ -1,44 +1,15 @@
-# Project status (2026-11-11)
+# Project status (2026-12-22)
 
-**Next coordinator:** start with [CONTINUATION.md](CONTINUATION.md).
-S3 is merged and visually approved; the Linux-only Steam Deck draft is ready.
-The owner uses the extracted tar.gz and reported it worked well, with a
-regression: Linear Filter still works in the main menu but has no visible
-effect during gameplay. [Task 35](tasks/35-linear-filter-highres.md) and the
-unified runtime menu ([task 36](tasks/36-unify-runtime-menu-groups.md)) are
-reviewed, merged in `87e926b`, and in the new
-[Deck draft](https://github.com/vittau/top-gear-2-genesis-pc/releases/tag/untagged-250db4e89d9b27e23c8f).
-Linux build/glibc/smoke gates pass. The owner approved the local macOS
-filter/menu playtest (“Está tudo certo”). Linear On adds about 4.51 ms CPU
-locally at 4×; latest-fix Deck performance still needs measurement.
-His report of intermittent missing instruments in race-menu music is fixed
-([task 37](tasks/37-intermittent-race-menu-instruments.md)): with BOTH saved,
-the boot diverted four bytes of the music driver's octave table to the second
-Z80. Merged into `main`; the owner listened and approved it.
-Detailed sprites [S4/task 34](tasks/34-highres-s4.md) were owner-approved and
-merged in `a8041a2`. Smooth growth [task 39](tasks/39-highres-continuous-actor-size.md)
-was owner-approved (“Está ótimo”) and is now the default on
-`vittau/tg2-highres-continuous`; stepped remains an internal comparison only.
-The same branch now promotes Ayers Rock's ordinary `$96` rock ladder and
-has a bounded first-race inventory of the other 13 countries. Actor and stock
-regressions pass; the separate Ayers night-road stripe audit fails even with
-actors disabled and remains unresolved. See HIGHRES §§14.8/15 and task 39's
-handoff for the ready 4×/60-fps play scripts. Poles remain native (task 38).
+The latest public release is **v0.7.1** (2026-12-09); `main` has no unreleased
+code. [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
+open work; older checkpoints are in
+[the archived log](history/continuation-log-2026-11.md).
 
-The accepted continuous/rock work is merged in `9f8345a`. Its seven remaining
-ordinary survey kinds are now locally qualified on
-`vittau/tg2-highres-more-kinds`: `$81/$93/$97/$A1/$A2/$A3/$A4`, with model-0
-art and continuous growth. All directed actor/stock regressions pass;
-HIGHRES §14.9 records the checks and `build/more-kinds/play.sh` offers four
-direct race scenes for review. The Ayers road diagnostic was left untouched.
-
-**v0.1.0 is out** (published 2026-11-08, tag on `f1cb093`; release notes in
-`release/v0.1.0.md`). It is a native Top Gear 2 for Windows, Linux/Steam Deck
-and macOS, with widescreen, true 60 fps, music and SFX together, save states
-and controller-only play. It has been played on Linux (Ryzen 5 3500U) and
-macOS (Apple Silicon). The owner also played an older Linux tarball on the
-Steam Deck; the latest aspect/logging fixes and S3 still need his Deck test.
-Windows and Intel macOS have CI headless smoke evidence only.
+The owner has played Linux, Apple Silicon macOS and the Steam Deck, and
+confirmed on 2026-12-22 that the Deck's performance and the RT/LT triggers are
+fine. Windows and Intel macOS have CI headless smoke evidence only; Windows
+players use the releases, but the v0.7.1 settings fix has not been confirmed by
+one of them yet.
 
 Where to look:
 
@@ -55,7 +26,8 @@ Where to look:
 | Native 4:3 baseline | Boot → menus → full 4-lap race → results/shop/next race; 2P split-screen; 33.7-min soak, plus a 43.7-min soak with all options on (16:9 + Edges + 60 fps + Hide overscan, 13 races, SP stable). 0 dispatch misses. | `BRINGUP.md`, `VALIDATION.md` |
 | All 64 races | Password codec reversed (`PASSWORDS.md`, `tools/tg2_password.py`). All 16 countries raced for 62 s in Off and 16:9+Edges, 0 manifest entries; rain, night, fog and snow covered. Task 25 drove the last 19 races (index selected from the ROM table on the setup screen) to the finish: 64/64. Nitro = C button. | `VALIDATION.md` |
 | Widescreen | Adaptive / 16:9 / 21:9 race renderer: road, background, sprites in the margins. HUD Centered or Edges. Off is byte-identical to stock. | `WIDESCREEN.md` |
-| High-resolution S3/S4 | Road/background and detailed actors at 2×/3×/4×, default 1×, restart required. Continuous growth and Ayers rocks are accepted/merged in `9f8345a`. Seven further ordinary kinds are locally qualified on `vittau/tg2-highres-more-kinds`; HUD/effects/poles retain native detail. | `HIGHRES.md` §§13–15, `CONTINUATION.md` |
+| High resolution (experimental) | Road, background, detailed actors with continuous growth, and compound poles at 2×/3×/4×; default 1×, restart required. HUD, effects, weather, tunnel art and the pole kinds `$82/$FC/$FD/$F8/$F9` keep native detail (S5, in progress). | `HIGHRES.md` §§13–15, `tasks/38-highres-poles.md` |
+| Sky gradients | MODS → SKY GRADIENTS, default OFF; owner-accepted 2026-11-16. | `tasks/42-gradient-skies.md` |
 | Widescreen fixes from playtests | Black bands on downhills, the top-window line, tunnel margins (now follow the walls), and the motion-only flicker in 60 fps synthesized frames. Full-presented-frame margin audit: 1019 → 0. | `WIDESCREEN.md` |
 | Hide overscan | Default On: crops the 8 top and 16 bottom empty race lines (the top band's stock red marks go with them), so the picture fills the window. Menus, results and split-screen keep their full height. | `WIDESCREEN.md` |
 | 60 fps | Stock simulation plus host-only interpolation. Identical WRAM over 16000 frames; 60 pictures/s; no road artefacts; adds 50 ms display latency. | `FRAMERATE.md` |
@@ -72,7 +44,7 @@ Where to look:
 | Release packaging | macOS `TG2Recomp.app` (universal2; installed in Applications it imports the picked ROM into Application Support, portable it finds the ROM beside the `.app`), single-file Linux `TG2Recomp-x86_64.AppImage` plus tarball, Windows zip. `v*` tags build a **draft** release with SHA256SUMS. Validated on CI run 42222837085: every platform smoke-ran 600 frames with the ROM auto-detected. | `RELEASING.md` |
 | Save states | Shift+F1–F9 save; F1–F6 and F9 load (F7 is the state browser, F8 rewind); also from the Esc menu. States survive a restart and resume live in races, on the title and on the main menu; after a load the race flow continues to results and the next race. Notices in the picture (`STATE SAVED TO SLOT 1`...). A save between races is written at the next race start; the password and new-game setup screens refuse it. Engine patches 0018, 0021–0024, 0027. | `VALIDATION.md` |
 | Task 26 playtest fixes (after v0.1.0) | RACE SOUND page builds from the session choice (no black first open, no garbling), player 2 live out of the box (patch 0020), recorded BOTH survives a feedback replay, no `[DUAL-DBG]` log noise. Merged 2026-11-09; not in the v0.1.0 binaries. | `VALIDATION.md` |
-| Deck feedback: device aspect | Adaptive follows the actual output: a gamescope/Steam Deck session starts borderless fullscreen at the panel size, and a windowed start takes the desktop's aspect instead of a fixed 16:9. A 16:10 panel now fills with a 320×200 race picture (1280×800) instead of a letterboxed 16:9 one; fixed aspects and Widescreen Off still letterbox as chosen. Engine patches 0045. Needs a real Deck run. | `WIDESCREEN.md`, `VALIDATION.md` |
+| Deck feedback: device aspect | Adaptive follows the actual output: a gamescope/Steam Deck session starts borderless fullscreen at the panel size, and a windowed start takes the desktop's aspect instead of a fixed 16:9. A 16:10 panel now fills with a 320×200 race picture (1280×800) instead of a letterboxed 16:9 one; fixed aspects and Widescreen Off still letterbox as chosen. Engine patches 0045. Owner-confirmed on the Deck. | `WIDESCREEN.md`, `VALIDATION.md` |
 | Deck feedback: no logs in normal use | The feedback replay (Diagnostics) is off by default; a release-profile session writes nothing at all next to the executable. `--debug` turns the replay and the runtime evidence on for one launch, and a **Diagnostics (bug report)** row in the Esc menu (plus the launcher Mods page) persists the same choice for the next launch. Pre-existing `settings.ini` files migrate to version 2 with diagnostics off. Engine patches 0046–0049. | `README.md`, `VALIDATION.md` |
 | ROM | Auto-detected by CRC next to the executable, whatever the file name. An installed macOS app also searches Application Support, where it imports the ROM picked in the launcher (engine patch 0019). | `BRINGUP.md` |
 
@@ -81,11 +53,9 @@ submodule pin is upstream `dd520f1`.
 
 ## Known limitations
 
-- Windows and Intel macOS lack real-device playtests. The new Linux S3 draft
-  still needs the owner's Steam Deck performance, controller and visual check.
-- Full N× + 60-fps qualification is S6; live scale switching is S7. The S4
-  review branch replaces S3's same-colour mask ambiguity with explicit
-  coverage; poles remain native, with their visible mismatch mapped in task 38.
+- Windows and Intel macOS lack an owner playtest.
+- High resolution: full N× + 60-fps qualification is S6; live scale switching
+  is S7 (a change applies on the next launch).
 - Menus, the shop and the results screens are shown in their original width,
   centred.
 - Save states are refused on the password and setup screens, and deferred to
@@ -96,14 +66,7 @@ submodule pin is upstream `dd520f1`.
 
 ## For playtests
 
-Current Deck test: [draft deck-s3-20261110](https://github.com/vittau/top-gear-2-genesis-pc/releases/tag/untagged-fb40acbd6ff0b4a9d90d),
-target `a205759`, Linux-only [green CI](https://github.com/vittau/top-gear-2-genesis-pc/actions/runs/42842299392).
-Use the tar.gz folder layout the owner already uses. Its binary and AppImage
-need glibc 2.34 (within the ≤2.35 target), pass 600-frame smoke tests, and
-contain no ROM/generated C/debug payloads. The draft is not published.
-
-Stable release: v0.1.0. Dev build:
-`build-main/TG2Recomp ~/roms/genesis/tg2.bin`.
+Stable release: v0.7.1. Dev build: `build-main/TG2Recomp ~/roms/genesis/tg2.bin`.
 
 ## History: the road to v0.1.0
 

@@ -64,7 +64,11 @@ int tg2v_window_at(const GVDP *v, int line, int x);
 void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                     unsigned ba, unsigned bb, const uint32_t *pal, int nw,
                     uint32_t *out, int w) {
-    if (!tg2v_tg2_video_get_hud_mode() || nw != 256 || w <= nw)
+    /* Edges moves the instruments. At N x their recognised tiles are also
+     * lifted off the native picture and redrawn as vectors (tg2_hud.c). */
+    int edges = tg2v_tg2_video_get_hud_mode() && w > nw;
+    int vector = tg2_highres_scale() > 1 && !tg2v_reference_pass && tg2v_actor_front && tg2_hud_active();
+    if ((!edges && !vector) || nw != 256)
         return;
     int origin = (w - nw) / 2, right = w - nw - origin;
     /* One row at a time, single-threaded: keep the scratch off the stack and
@@ -89,11 +93,17 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             continue;
         unsigned attr, c = tg2v_pixel(v, ba, x - ha, line + va, &attr);
         int side = tg2v_hud_tile(attr);
-        if (side && !tg2v_hud_region(x, side))
+        int redraw = vector && side && tg2_hud_vector_tile(attr);
+        if (side && (!edges || !tg2v_hud_region(x, side)))
             side = 0;
-        if (side && c) {
+        int shift = !side ? 0 : side < 0 ? -origin : right;
+        if (redraw) {
+            if (c) removed[x] = dirty = 1;
+            tg2_hud_note(attr, origin + x + shift - ((x - ha) & 7), line - ((line + va) & 7));
+            if (c && side && !tg2v_reference_pass) ++tg2v_hud_plane_pixels;
+        } else if (side && c) {
             removed[x] = 1;
-            shifted[origin + x + (side < 0 ? -origin : right)] = c;
+            shifted[origin + x + shift] = c;
             if (!tg2v_reference_pass) ++tg2v_hud_plane_pixels;
             dirty = 1;
         }
@@ -128,13 +138,15 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
              * two markers). They belong to the same left/right clusters and
              * must move with them, or the map separates from its markers. */
             int side = marker ? 1 : tg2v_hud_tile(attr);
-            if (!marker && side && !tg2v_hud_region(x, side))
+            int candidate = vector && side;
+            if (!edges || (!marker && side && !tg2v_hud_region(x, side)))
                 side = 0;
-            int hud = marker || side != 0;
+            int hud = side != 0;
             if (attr & 0x1000)
                 sy = sh - 1 - sy;
             for (int dx = 0; dx < sw; ++dx) {
-                int nx = x + dx, ox = origin + nx + (hud ? (side < 0 ? -origin : right) : 0);
+                int shift = hud ? (side < 0 ? -origin : right) : 0;
+                int nx = x + dx, ox = origin + nx + shift;
                 int sx = attr & 0x800 ? sw - 1 - dx : dx;
                 unsigned tile = ((attr & 2047) + (sx / 8) * (sh / 8) + sy / 8) & 2047;
                 unsigned data = v->vram[(tile * 32 + (sy & 7) * 4 + (sx & 7) / 2) & 65535];
@@ -144,6 +156,15 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                 c |= (attr >> 9) & 48;
                 if (tg2v_window_at(v, line, nx < 0 ? 0 : nx > nw - 1 ? nw - 1 : nx))
                     continue;   /* the window hides plane A *and* sprites */
+                if (candidate && tg2_hud_vector_tile((attr & ~2047u) | tile)) {
+                    if (nx >= 0 && nx < nw) removed[nx] = dirty = 1;
+                    tg2_hud_note(tile, ox - (sx & 7), line - (sy & 7));
+                    if (hud && !tg2v_reference_pass) {
+                        if (marker) ++tg2v_hud_marker_pixels;
+                        else ++tg2v_hud_sprite_pixels;
+                    }
+                    continue;
+                }
                 if (hud && nx >= 0 && nx < nw) {
                     removed[nx] = 1;
                     dirty = 1;

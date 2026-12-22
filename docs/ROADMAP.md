@@ -14,49 +14,27 @@ Rules that apply to every item:
   other versions of Top Gear 2.
 - When an owner request is added or settled, update this file, not `STATUS.md`.
 
-## Current plan (owner, 2026-11-10)
+## Current plan (owner, 2026-12-22)
 
-The owner picked the first items to work on, in this order:
+1. **High-resolution S5: HUD, effects and tunnels** at 2×/3×/4×
+   ([task 46](tasks/46-highres-s5.md)). In progress. Prefer reconstructing the
+   game's own art; draw new raster images only when strictly necessary.
+2. Everything else has no set order. **NTSC and scanlines**
+   ([task 28](tasks/28-ntsc-scanlines.md)) stay paused by the owner, with the
+   Blargg LGPL question open.
 
-1. **NTSC filter and scanlines** — [task 28](tasks/28-ntsc-scanlines.md).
-   **Paused by the owner on 2026-11-09** before any code was written (the
-   Blargg LGPL question is open too). Branch `vittau/tg2-ntsc-scanlines` has
-   no commits.
-2. **High-resolution rendering** — design (task 29), S1/S2 (task 31) and
-   S3 (task 33) are complete and merged. The owner approved S3's visuals and
-   requested a Linux draft for his Steam Deck. Address its new playtest
-   feedback first; [S4/task 34](tasks/34-highres-s4.md) is now implemented and
-   locally qualified on its review branch, pending owner visual acceptance.
-   [Detailed compound poles/task 38](tasks/38-highres-poles.md) is an explicit
-   follow-up for the visible native-detail mismatch.
-   S3/S4 implementation is restricted to Opus, Fable or Sol.
-3. **Clean FM, separate volumes and better engine/nitro PCM** —
-   [task 30](tasks/30-clean-fm-and-pcm.md): finished Music/SFX faders remain;
-   the owner rejected Clean FM and Clean engine samples after listening and
-   they were removed. Do not reintroduce them as unfinished release work.
-
-No worker remains active at the session checkpoint. See
-[CONTINUATION.md](CONTINUATION.md) for source/build revisions, draft assets,
-validation evidence, retained worktrees and next-session decisions. Keep at
-most two supervised workers and serialize heavy steps with the shared lock.
-
-Shared rules fixed up front, kept while NTSC is paused so it can resume
-without rework: NTSC runs at native source resolution and is mutually
-exclusive with a render scale above 1×; scanlines run at output resolution
-and also apply to a high-resolution frame; both stages accept any RGB colour.
-Engine patch numbers are reserved per task (28: 0028–0032, high-res:
-0033–0039, 30: 0040–0044).
-
-The other groups have no set order.
+Rules fixed for NTSC so it can resume without rework: it runs at native source
+resolution and is mutually exclusive with a render scale above 1×; scanlines run
+at output resolution and also apply to a high-resolution frame; both stages
+accept any RGB colour.
 
 ## Overview
 
 | Group | Item | Summary | Spec |
 |---|---|---|---|
-| Pending from v0.1.0 | [Steam Deck feedback](#steam-deck-feedback-owner-playtest-2026-11-09) | Picture 16:9 instead of 16:10; logs written in normal use. Fixed on `main` (task 32); needs a real Deck run. | [32](tasks/32-deck-aspect-and-quiet-logs.md) |
-| Pending from v0.1.0 | [Real-device checks](#real-device-checks) | Play Windows, Intel macOS and the Steam Deck (controller only) on real hardware; finish the Apple Silicon check. | |
+| Pending from v0.1.0 | [Real-device checks](#real-device-checks) | Play Windows and Intel macOS on real hardware. Linux, Apple Silicon and the Steam Deck are done. | |
 | Pending from v0.1.0 | [Quiver Launcher listing](#quiver-launcher-listing) | Submitted by the owner on 2026-11-08; waiting for a Quiver maintainer to verify it. | |
-| Visual | [High-resolution rendering](#high-resolution-rendering) | Races above 224 lines: road re-rasterised from the game's per-line state, most detailed sprite LOD, clean background, sharp HUD. **Priority 2.** | [29](tasks/29-highres-design.md) |
+| Visual | [High-resolution rendering](#high-resolution-rendering) | Road, background, actors and poles shipped (experimental). **Now: S5, HUD/effects/tunnels.** Then S6 (60-fps qualification) and S7 (live scale). | [46](tasks/46-highres-s5.md) |
 | Visual | [NTSC filter and scanlines](#ntsc-filter-and-scanlines) | Blargg composite filter (`md_ntsc`) and *Animal Well*-style scanlines, with presets. **Paused (owner, 2026-11-09).** | [28](tasks/28-ntsc-scanlines.md) |
 | Visual | [HD menus, fonts and HUD pack](#hd-menus-fonts-and-hud-pack) | Optional replacement pack of faithful HD redraws, keyed by the original tiles. | |
 | Visual | [Gradient skies](#gradient-skies) | SNES-like vertical sky gradients derived from each track's own sky colour, weather and time of day. **On `main` (MODS → SKY GRADIENTS, default OFF); owner-accepted 2026-11-16.** | [42](tasks/42-gradient-skies.md) |
@@ -70,30 +48,20 @@ The other groups have no set order.
 | Audio | [Clean FM (rejected)](#clean-fm-rejected) | **Rejected by the owner after listening (2026-11-09):** the YM3438 core was inaudible to him. Built, measured, removed. | [30](tasks/30-clean-fm-and-pcm.md) |
 | Audio | [Better engine and nitro PCM (rejected)](#better-engine-and-nitro-pcm-rejected) | **Rejected by the owner after listening (2026-11-09):** the reconstruction sounded muffled (6.6 kHz samples have nothing above 3.3 kHz). Built, measured, removed. | [30](tasks/30-clean-fm-and-pcm.md) |
 | Audio | [Auckland music re-attacks](#auckland-music-re-attacks) | Channels 1–2 re-attack some notes differently from the owner's VGM reference. | |
+| Requests | [Player requests](#player-requests-github) | Controller rumble and Guide button (#7), custom music (#6), PT-BR translation (#1). | |
 | Platforms | [Android](#android) | A future release target. Not started. | |
 
 Out of scope (owner): save states on the password screen.
 
 ## Pending from v0.1.0
 
-### Steam Deck feedback (owner playtest, 2026-11-09)
-
-The owner played on a Steam Deck: it worked well, but the picture was 16:9
-instead of the panel's 16:10, and a ~1.4 MB file was written to `logs/` (the
-feedback replay, on by default). Fixed on `main` by
-[task 32](tasks/32-deck-aspect-and-quiet-logs.md): Adaptive follows the
-device's output, the game starts fullscreen under Gamescope, and diagnostics
-are opt-in (`--debug` or the Diagnostics row). Still needs a run on the
-owner's Deck.
-
 ### Real-device checks
 
-Windows, Intel macOS and the Steam Deck (Gamescope, controller only) only
-have CI headless smoke tests; nobody has played them. Apple Silicon macOS
-(27.2) starts and plays into the menus after the quarantine step; the
-launcher ROM pick and a full race still need a playtest there (unsigned
-`.app`; Gatekeeper first-run steps are in `RELEASING.md`). Until these pass,
-the README calls those builds release candidates.
+Linux, Apple Silicon macOS and the Steam Deck (Gamescope, controller only, with
+the RT/LT triggers) have been played by the owner; on 2026-12-22 he confirmed
+the Deck's performance and the triggers. Windows and Intel macOS only have CI
+headless smoke tests. A Windows player reported the v0.7.0 settings bug (#4);
+the v0.7.1 fix still needs a confirmation from a Windows machine.
 
 ### Quiver Launcher listing
 
@@ -105,11 +73,6 @@ they reply. The window screenshot used in the form is
 ## Visual
 
 ### High-resolution rendering
-
-**Visible follow-up:** [detailed compound poles (task 38)](tasks/38-highres-poles.md).
-The owner highlighted their native-detail mismatch against S4-promoted actors
-in review picture 05; kinds `$BD/$83/$84` need explicit head/shaft reconstruction.
-Mapped, not started.
 
 *Owner request, 2026-11-07.*
 
@@ -129,11 +92,9 @@ Render races above 224p in our renderer. This would also give the
 It uses the same assets, only better, which fits the owner's rule on foreign
 assets.
 
-S3's road rasteriser is accepted and merged. Detailed actor S4 is implemented
-and locally qualified on its review branch; [task 34](tasks/34-highres-s4.md)
-awaits owner visual acceptance. Keep the mapped pole-detail improvement in
-task 38 visible, then continue the separate S5/S6/S7 stages. Address any new
-S3/Deck defect first. Scope, results and boundaries are in HIGHRES §§13–14.
+Done and owner-accepted: the road and background (S3), detailed actors with
+continuous growth (S4, tasks 34/39), compound poles (task 38) and Frankfurt
+(task 44). Open: S5 ([task 46](tasks/46-highres-s5.md)), S6 and S7.
 
 Design and ground truth: [docs/HIGHRES.md](HIGHRES.md) (task 29). It maps the
 per-line road state, the atlas geometry and palette banks, and the sprite LOD
@@ -211,10 +172,8 @@ game's copyrighted art, so it is a riskier thing to host than code. Make it an o
 
 ### Gradient skies
 
-**Implemented and locally qualified:** [task 42](tasks/42-gradient-skies.md).
-The MODS option is **SKY GRADIENTS**, **ON / OFF**, default **OFF** in both
-launcher and in-game settings. Owner visual acceptance is pending; captures
-and the validation report are linked from the task document.
+**Done:** [task 42](tasks/42-gradient-skies.md), shipped in v0.5.0 as MODS →
+**SKY GRADIENTS**, default **OFF**; owner-accepted 2026-11-16.
 
 *Owner request, 2026-11-06.*
 
@@ -372,6 +331,17 @@ muffled the music. Option and patch removed; the stock DAC is kept.
 The logic match of the music against the owner's VGM rips is 89.7–99.5%. The
 open divergence is Auckland, channels 1–2, where some notes are re-attacked
 differently (`AUDIO.md` §11).
+
+## Player requests (GitHub)
+
+- **Rumble and Guide button** ([#7](https://github.com/vittau/top-gear-2-genesis-pc/issues/7)):
+  rumble on nitro, collisions and off-road; Guide opens the options menu. The
+  nitro flag is mapped (`RAM_MAP.md`); collision and off-road events are not.
+- **Custom music** ([#6](https://github.com/vittau/top-gear-2-genesis-pc/issues/6)):
+  WAV/MP3/OGG replacements per song.
+- **PT-BR translation** ([#1](https://github.com/vittau/top-gear-2-genesis-pc/issues/1)):
+  the owner prefers native language files over IPS/BPS patches. Part of the
+  text is in compressed graphics and must be mapped first.
 
 ## Platforms
 

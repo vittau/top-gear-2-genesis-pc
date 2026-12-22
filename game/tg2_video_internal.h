@@ -6,6 +6,7 @@
 #include "tg2_sky.h"
 #include "tg2_highres.h"
 #include "tg2_actors.h"
+#include "tg2_hud.h"
 #include "cmd_server.h"
 #include "genesis_runtime.h"
 #include "tg2_race.h"

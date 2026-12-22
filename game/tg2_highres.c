@@ -18,6 +18,7 @@
 #include "tg2_sky.h"
 #include "tg2_road_fit.h"
 #include "tg2_actors.h"
+#include "tg2_hud.h"
 #include "tg2_memory.h"
 
 #include "app_config.h"
@@ -1119,6 +1120,7 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
     for(int y=0;y<native_h;++y){occluder[y]=s_actor_occluder[y];front[y]=s_actor_front[y];}
     Tg2ActorCanvas actors={pixels,stride,width,scale,w1,origin,native_h,occluder,front,s_actor_row_ok,s_rows};
     tg2_actors_paint(&actors);
+    tg2_hud_paint(&actors);
 #ifdef GEN_ENABLE_TRACE
     nx_audit_write(frame, scale, w1, native_w);
 #endif

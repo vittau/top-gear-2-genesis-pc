@@ -169,6 +169,7 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
     if (!line) {
         if (!tg2v_synthesizing) tg2v_select_scene(v);
         tg2v_prepare_actors(v);
+        tg2_hud_prepare(v);
     }
     tg2v_actor_free=0;
     /* Keep the actual native+margin picture for same-frame downscale evidence. */

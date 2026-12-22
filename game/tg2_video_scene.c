@@ -15,6 +15,7 @@ void tg2_video_reset(void) {
     tg2_road_phase_reset();
     tg2_highres_reset();
     tg2_actors_reset();
+    tg2_hud_reset();
     tg2v_highres_wanted = 0;
 #ifdef GEN_ENABLE_TRACE
     tg2v_actor_rows=tg2v_actor_row_mismatches=0;

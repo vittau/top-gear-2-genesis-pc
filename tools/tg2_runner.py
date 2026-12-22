@@ -80,7 +80,7 @@ class Runner:
                  widescreen: str = 'off', max_frames: int = 100000,
                  env_extra: dict | None = None, extra_args: list[str] | None = None,
                  fresh: bool = True, timeout: float = 60.0,
-                 video_driver: str = 'dummy'):
+                 video_driver: str = 'dummy', uncapped: bool = False):
         self.port = int(port)
         self.out = Path(out).resolve()
         self.out.mkdir(parents=True, exist_ok=True)
@@ -95,6 +95,11 @@ class Runner:
         # 'offscreen' has no emulated vblank wait, which is what makes an
         # uncapped (--turbo) replay fast; 'dummy' paces at 60 Hz like a display.
         self.video_driver = video_driver
+        # The runner's own uncapped mode also drops the vsync the dummy driver
+        # emulates in SDL_RenderPresent (two thirds of a --turbo run on macOS,
+        # where 'offscreen' has no OpenGL). Same guest work, no host pacing;
+        # it cannot be combined with --turbo or --max-frames.
+        self.uncapped = uncapped
         self.proc: subprocess.Popen | None = None
         self.request_id = 0
         self.commands = 0
@@ -120,7 +125,9 @@ class Runner:
         env.pop('APPIMAGE', None)
         env.update(self.env_extra)
         args = [str(self.exe), str(self.rom), '--no-launcher', '--port', str(self.port),
-                '--max-frames', str(self.max_frames), '--widescreen', self.widescreen,
+                *(['--measure-runtime', str(self.max_frames), '--runtime-uncapped']
+                  if self.uncapped else ['--max-frames', str(self.max_frames)]),
+                '--widescreen', self.widescreen,
                 '--hash-frames', '60', *self.extra_args]
         if self.fresh:
             args.append('--fresh-evidence')
