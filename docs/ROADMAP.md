@@ -17,8 +17,8 @@ Rules that apply to every item:
 ## Current plan (owner, 2026-12-22)
 
 1. **High-resolution S5: HUD, effects and tunnels** at 2×/3×/4×
-   ([task 46](tasks/46-highres-s5.md)). Implemented as vectors on `highres-s5`;
-   waiting for the owner's visual check. Car sprites stay as they are.
+   ([task 46](tasks/46-highres-s5.md)). Done as vectors and
+   owner-accepted (2026-12-22); on `main`, not released.
 2. Everything else has no set order. **NTSC and scanlines**
    ([task 28](tasks/28-ntsc-scanlines.md)) stay paused by the owner, with the
    Blargg LGPL question open.
@@ -34,7 +34,7 @@ accept any RGB colour.
 |---|---|---|---|
 | Pending from v0.1.0 | [Real-device checks](#real-device-checks) | Play Windows and Intel macOS on real hardware. Linux, Apple Silicon and the Steam Deck are done. | |
 | Pending from v0.1.0 | [Quiver Launcher listing](#quiver-launcher-listing) | Submitted by the owner on 2026-11-08; waiting for a Quiver maintainer to verify it. | |
-| Visual | [High-resolution rendering](#high-resolution-rendering) | Road, background, actors and poles shipped (experimental). **Now: S5, HUD/effects/tunnels.** Then S6 (60-fps qualification) and S7 (live scale). | [46](tasks/46-highres-s5.md) |
+| Visual | [High-resolution rendering](#high-resolution-rendering) | Road, background, actors and poles shipped (experimental). S5 (HUD/effects/tunnels) is on `main`. Next: S6 (60-fps qualification) and S7 (live scale). | [46](tasks/46-highres-s5.md) |
 | Visual | [NTSC filter and scanlines](#ntsc-filter-and-scanlines) | Blargg composite filter (`md_ntsc`) and *Animal Well*-style scanlines, with presets. **Paused (owner, 2026-11-09).** | [28](tasks/28-ntsc-scanlines.md) |
 | Visual | [HD menus, fonts and HUD pack](#hd-menus-fonts-and-hud-pack) | Optional replacement pack of faithful HD redraws, keyed by the original tiles. | |
 | Visual | [Gradient skies](#gradient-skies) | SNES-like vertical sky gradients derived from each track's own sky colour, weather and time of day. **On `main` (MODS → SKY GRADIENTS, default OFF); owner-accepted 2026-11-16.** | [42](tasks/42-gradient-skies.md) |
@@ -94,7 +94,8 @@ assets.
 
 Done and owner-accepted: the road and background (S3), detailed actors with
 continuous growth (S4, tasks 34/39), compound poles (task 38) and Frankfurt
-(task 44). Open: S5 ([task 46](tasks/46-highres-s5.md)), S6 and S7.
+(task 44). S5 is done
+([task 46](tasks/46-highres-s5.md)). Open: S6 and S7.
 
 Design and ground truth: [docs/HIGHRES.md](HIGHRES.md) (task 29). It maps the
 per-line road state, the atlas geometry and palette banks, and the sprite LOD

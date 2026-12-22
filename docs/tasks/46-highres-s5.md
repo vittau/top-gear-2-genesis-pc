@@ -1,6 +1,6 @@
 # Task 46: high-resolution HUD, effects and tunnels (S5)
 
-**Status: in progress** (owner request, 2026-12-22). Implemented directly by
+**Status: done, owner-accepted on 2026-12-22**; merged to `main`, not released. Implemented directly by
 Opus, without workers.
 
 ## Owner rules
@@ -14,8 +14,8 @@ Opus, without workers.
 
 ## Result
 
-Design and code pointers: [HIGHRES.md §16](../HIGHRES.md). Awaiting the owner's
-visual check.
+Design and code pointers: [HIGHRES.md §16](../HIGHRES.md). The owner
+accepted the look and asked for one fix, the spikes on glyph outlines (done).
 
 | Check | Result |
 |---|---|

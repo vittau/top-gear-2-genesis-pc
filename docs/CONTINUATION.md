@@ -88,7 +88,7 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   actors disabled. Compare failing 1×/N× rows before changing a renderer or
   threshold.
 - **High-resolution S5 (HUD/effects/weather/tunnel art) — task 46:**
-  implemented as vectors on `highres-s5`, waiting for the owner's visual check.
+  done as vectors, owner-accepted 2026-12-22; on `main`, not released.
   See [task 46](tasks/46-highres-s5.md). S6 (full combined N×/60-fps temporal
   qualification) and S7 (live scale changes) remain separate. See
   [HIGHRES.md](HIGHRES.md) and [ROADMAP.md](ROADMAP.md).
