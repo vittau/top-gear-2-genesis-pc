@@ -81,6 +81,11 @@ void tg2_actors_prepare(const struct GVDP *v, const Tg2ActorSet *set);
  * the pixel. */
 void tg2_actors_strip_plane_car(const struct GVDP *v, int line, int nw, struct GVDPRasterRow *row,
                                 const unsigned char *hi, unsigned short *owners, unsigned char *changed);
+/* The nitro flame shares the raw sprites of the tyre marks (TG2_FRONT_TREAD).
+ * Returns 1 when its pixels in SAT entry `link` are drawn as a vector over the
+ * player's vector car, and so must leave the native row. */
+int tg2_actors_flame(int link);
+int tg2_actors_tread_sprite(unsigned attr, unsigned size, int line);
 /* Whether actor `index` of the prepared set will be painted (its native
  * sprites may then be removed from the row). */
 int tg2_actors_promoted(int index);

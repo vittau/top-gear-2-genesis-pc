@@ -192,12 +192,13 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
             if(++on_line>16)break;
             int xword=tg2_word(v->vram,e+6)&1023;
             if(!xword && on_line>1)break;
-            int removed=tg2v_promoted_sat(link);
+            int actor=tg2v_promoted_sat(link), flame=tg2_actors_flame(link);
             for(int dx=0;dx<w;++dx) {
                 int x=xword-128+dx;
                 if(x<0||x>=nw)continue;
                 unsigned c=sprite_texel(v,attr,sz,dx,line-y);
                 if(!c)continue;
+                int removed=actor || (flame && c!=5);
                 c|=(attr>>9)&48;
                 if(!all[x]){all[x]=c;all_hi[x]=!!(attr&0x8000);owner[x]=removed;}
                 if(!removed && !kept[x]) {
@@ -206,8 +207,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                     int sx=attr&0x800?w-1-dx:dx,sy=attr&0x1000?h-1-(line-y):line-y;
                     front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|(((attr&2047)+(sx/8)*(h/8)+sy/8)&2047));
                     int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
-                    int tread=piece<0 && (attr==0x818F || attr==0x898F || attr==0x8192 || attr==0x8992) &&
-                        sz==8 && y>=190 && (c&15)==5;      /* 11 and 12: the nitro flame */
+                    int tread=piece<0 && (c&15)==5 && tg2_actors_tread_sprite(attr,sz,y);
                     tg2v_owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
                 }
             }

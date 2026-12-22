@@ -635,8 +635,93 @@ void tg2_actors_strip_plane_car(const GVDP *v, int line, int nw, GVDPRasterRow *
         if (!hi[at]) owners[at] = 0;
     }
 }
+/* The two nitro flames of the frame: SAT entry, place and drawing. */
+enum { FLAME_W = 24, FLAME_H = 8 };
+static struct { int link, x, y, mirror, taken; unsigned base; const Tg2CarArt *art; } flames[2];
+static unsigned flame_count;
+int tg2_actors_tread_sprite(unsigned attr, unsigned size, int line) {
+    return size == 8 && line >= 190 && (attr == 0x818F || attr == 0x898F || attr == 0x8192 || attr == 0x8992);
+}
+static void prepare_flames(const GVDP *v) {
+    unsigned sat = (v->reg[5] & 127u) << 9;
+    int link = 0;
+    for (int n = 0; n < 64 && flame_count < 2; ++n) {
+        unsigned e = sat + (unsigned)link * 8, attr = tg2_word(v->vram, e + 4);
+        int y = (int)(tg2_word(v->vram, e) & 1023) - 128, x = (int)(tg2_word(v->vram, e + 6) & 1023) - 128;
+        if (tg2_actors_tread_sprite(attr, v->vram[(e + 2) & 65535], y)) {
+            unsigned char all[FLAME_H][FLAME_W], cut[FLAME_H * FLAME_W];
+            int x0 = FLAME_W, y0 = FLAME_H, x1 = 0, y1 = 0;
+            for (int r = 0; r < FLAME_H; ++r) for (int c = 0; c < FLAME_W; ++c) {
+                int sx = attr & 0x800 ? FLAME_W - 1 - c : c;
+                unsigned b = v->vram[((attr & 2047) * 32 + (unsigned)(sx / 8 * 32 + r * 4 + (sx & 7) / 2)) & 65535];
+                b = sx & 1 ? b & 15 : b >> 4;
+                all[r][c] = b == 11 || b == 12 ? (unsigned char)b : 0;
+                if (!all[r][c]) continue;
+                if (c < x0) x0 = c;
+                if (r < y0) y0 = r;
+                if (c + 1 > x1) x1 = c + 1;
+                if (r + 1 > y1) y1 = r + 1;
+            }
+            int w = x1 - x0, h = y1 - y0, mirror;
+            for (int r = 0; r < h; ++r) memcpy(cut + r * w, &all[y0 + r][x0], (size_t)w);
+            const Tg2CarArt *art = w > 0 ? tg2_flame_vector(cut, w, h, &mirror) : NULL;
+            if (art) {
+                flames[flame_count].link = link; flames[flame_count].art = art;
+                flames[flame_count].x = x + x0; flames[flame_count].y = y + y0;
+                flames[flame_count].mirror = mirror; flames[flame_count].taken = 0;
+                flames[flame_count++].base = (attr >> 9) & 48;
+            }
+        }
+        link = v->vram[(e + 3) & 65535] & 127;
+        if (!link) break;
+    }
+}
+int tg2_actors_flame(int link) {
+    for (unsigned f = 0; f < flame_count; ++f) {
+        if (flames[f].link != link) continue;
+        for (unsigned i = 0; i < prepared_count && !flames[f].taken; ++i) {
+            const Prepared *p = &prepared[i];
+            flames[f].taken = p->actor.player && p->vector && p->promoted && p->actor.depth <= 0;
+        }
+        return flames[f].taken;
+    }
+    return 0;
+}
+static void paint_flames(const Tg2ActorCanvas *c) {
+    for (unsigned f = 0; f < flame_count; ++f) {
+        if (!flames[f].taken) continue;
+        const Tg2CarArt *art = flames[f].art;
+        int n = c->scale, sw = art->width * TG2_CAR_SAMPLES, taps = n < 6 ? 4 : 2;
+        int left = (flames[f].x + c->origin) * n, top = flames[f].y * n;
+        double gap = (double)TG2_CAR_SAMPLES / n;
+        for (int py = 0; py < art->height * n; ++py) {
+            int y = top + py, row = y / n;
+            if (y < 0 || row >= c->rows || !c->row_ok[row]) continue;
+            uint32_t *line = c->pixels + (size_t)y * c->stride;
+            for (int px = 0; px < art->width * n; ++px) {
+                int x = left + px;
+                if (x < 0 || x >= c->width) continue;
+                unsigned front = c->front[row][x / n], rgb[3] = {0}, hit = 0, all = (unsigned)(taps * taps);
+                if (front && front != TG2_FRONT_TREAD) continue;
+                for (int j = 0; j < taps; ++j) for (int i = 0; i < taps; ++i) {
+                    int sx = (int)((px + (i + 0.5) / taps) * gap), sy = (int)((py + (j + 0.5) / taps) * gap);
+                    unsigned t = art->samples[(size_t)sy * sw + (flames[f].mirror ? sw - 1 - sx : sx)];
+                    if (!t) continue;
+                    uint32_t colour = genesis_dac_cram_to_argb(c->state[row].cram[flames[f].base + t], 0);
+                    ++hit;
+                    for (int ch = 0; ch < 3; ++ch) rgb[ch] += (colour >> (ch * 8)) & 255;
+                }
+                if (!hit) continue;
+                uint32_t colour = 0xFF000000u;
+                for (int ch = 0; ch < 3; ++ch)
+                    colour |= ((rgb[ch] + ((line[x] >> (ch * 8)) & 255) * (all - hit) + all / 2) / all) << (ch * 8);
+                line[x] = colour;
+            }
+        }
+    }
+}
 void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
-    plane_car.on=0;
+    plane_car.on=0; flame_count=0;
     for (unsigned i=0;i<art_count;++i) free(art_cache[i].texels);
     art_count=prepared_count=0; prepared_set=set;
     memset(native_kind,0,sizeof native_kind);
@@ -684,6 +769,7 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
         }
     }
     prepare_plane_car(v);
+    prepare_flames(v);
 }
 unsigned tg2_actors_dropped(void) { return prepared_set?prepared_set->dropped:0; }
 unsigned tg2_actors_native_objects(void) { return prepared_set?prepared_set->native_objects:0; }
@@ -900,6 +986,7 @@ traced:
             p->promoted?p->drawn_y:0.0);
 #endif
     }
+    if (player) paint_flames(c);
 }
 #ifdef GEN_ENABLE_TRACE
 int tg2_actors_json(char *out,int cap) {

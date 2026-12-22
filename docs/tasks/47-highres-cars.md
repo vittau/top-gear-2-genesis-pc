@@ -10,6 +10,7 @@ are.
 - Mix an algorithmic check with hand-adjusted vectors until the result is
   consistent with the original art.
 - The four grey exhaust pixels stand for perfect circles.
+- The nitro flame is redrawn too.
 
 ## Result
 
@@ -23,5 +24,5 @@ pixels keep their colour, and the rest are on slanted edges.
 | CPU at 4×, 16:9, 60 fps (development Mac) | About 1 ms more per frame |
 | Stock regression and two-player check | All picture and audio hashes match; 7901 two-player frames identical at 1× and 4× |
 
-Not verified: a real Steam Deck. Speech bubbles and other plain sprites are
-still native pixels.
+Not verified: a real Steam Deck. Speech bubbles, dust, smoke and other plain
+sprites are still native pixels.

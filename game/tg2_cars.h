@@ -18,6 +18,8 @@ typedef struct Tg2CarArt {
  * colour), or NULL when it is not one of the three known drawings. *mirror is
  * set when the model is the mirrored drawing. TG2_CAR_VECTOR=0 disables. */
 const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *mirror);
+/* The same for one nitro flame (colours 11 and 12 only, cropped to its pixels). */
+const Tg2CarArt *tg2_flame_vector(const unsigned char *texels, int w, int h, int *mirror);
 
 #ifdef __cplusplus
 }

@@ -2025,7 +2025,10 @@ filter and no raster art is involved.
   native rows (`tg2_actors_strip_plane_car`).
 - The rolling tyres are two raw sprites (tiles `$18F` and `$192`) of single
   black pixels. The vector car draws the same marks as slanted grooves. The
-  nitro flame uses the same tiles in colours 11 and 12 and stays native.
+  nitro flame uses the same sprites in colours 11 and 12.
+- The nitro flame has three shapes, mirrored for the other exhaust. Each is
+  redrawn the same way (`tg2_flame_vector`) and painted over the vector car; an
+  unknown shape stays native.
 - The checkered pixels under the car become a half-transparent shadow.
 - `TG2_CAR_VECTOR=0` shows the native cars for comparison. `tg2_video` reports
   `vector_cars` and `native_cars`.
