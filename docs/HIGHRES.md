@@ -2030,5 +2030,25 @@ filter and no raster art is involved.
   redrawn the same way (`tg2_flame_vector`) and painted over the vector car; an
   unknown shape stays native.
 - The checkered pixels under the car become a half-transparent shadow.
+- **Crashes** (task 48). A hard crash turns the player's car all the way round
+  on the ground (eight drawings, `$0E4464`, `tg2_spin.c`) or throws it into the
+  air, where it rolls (nine drawings, `$0E70F4`, `tg2_roll.c`). Both are always
+  plane-A art: the game starts neither while it rains or snows (`$FF2418`) nor
+  near a tunnel, the two cases where the car is a sprite. The boxes on the map are
+  12x5 cells at column 42, row 6, and 12x10 cells at column 42, row 0 or 1.
+- **Jumps** (task 48). Over a log or a hedge the car is four sprites of its own,
+  two of them mirrored (tiles `$112` to `$125`), in five tilts
+  (`$0E3064 + $400 * n`, `tg2_jump.c`).
+- `$00A6A0..$00A792` picks the form of the player's car: jump, plain sprite,
+  spin, rollover or the normal plane-A art. There is no other.
+- The shadow under a car in the air is two low-priority sprites: 32x8 in the
+  rollover (tiles `$18F` to `$196`, nine pictures at `$0EB13A`), 24x16 in a jump
+  (tiles `$126` to `$131`). Its outline is taken from the checkered pixels and
+  painted half-transparent below the car.
+- **Wheel dust** is one 16x16 sprite over the first of the tyre-mark tiles,
+  twelve pictures from `$0EBA3A`: three each of smoke, dark clods, white clods
+  (snow) and yellow sparks. Smoke is drawn by hand as round billows; every clod
+  becomes a round speck and every spark a small star, where its pixel was.
 - `TG2_CAR_VECTOR=0` shows the native cars for comparison. `tg2_video` reports
-  `vector_cars` and `native_cars`.
+  `vector_cars`, `native_cars`, `crash_frames`, `roll_frames`, `jump_frames`, `wheel_dust`,
+  `native_dust` and `unknown_car`.

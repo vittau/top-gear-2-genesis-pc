@@ -24,6 +24,6 @@ pixels keep their colour, and the rest are on slanted edges.
 | CPU at 4×, 16:9, 60 fps (development Mac) | About 1 ms more per frame |
 | Stock regression and two-player check | All picture and audio hashes match; 7902 two-player frames identical at 1× and 4× |
 
-Not verified: a real Steam Deck. Crash poses and wheel dust are still native
-pixels: [task 48](48-highres-crash-dust.md). So are speech bubbles, smoke and
-other plain sprites.
+Not verified: a real Steam Deck. Crash poses and wheel dust came later:
+[task 48](48-highres-crash-dust.md). Speech bubbles and other plain sprites are
+still native.

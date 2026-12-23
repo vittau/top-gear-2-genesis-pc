@@ -60,10 +60,9 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Crash poses and wheel dust at N× — task 48: next, not started.** The cars
-  and the nitro flame are vectors on `main` (task 47, owner accepted on
-  2026-12-22, unreleased), but crash poses and the dust from skids and
-  off-road driving are still native pixels. Details:
+- **Crash poses and wheel dust at N× — task 48: waiting for the owner's visual
+  check** (branch `highres-crash`, 2026-12-23). The spin, the rollover and the
+  jump with their shadows, and the dust, smoke and sparks from the wheels are vectors. Details:
   [task 48](tasks/48-highres-crash-dust.md). Do not publish a release before
   the owner asks for one.
 - **Frankfurt (Germany 3) native road at N× — task 44: done** (fixed on

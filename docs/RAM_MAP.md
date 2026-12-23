@@ -112,6 +112,9 @@ runtime captures:
 |---|---|---|---|
 | `$FF1996` | long | Track segment-table base for the sampled segment | written `$0088E8`, read by road/scenery builders |
 | `$FF199A` | long | Second segment-table base (same value) | written `$0088EC` |
+| `$FF18CA`+`$2D8` | word | Crash spin countdown, sign = direction | set `$009060`, `$00932A`; stepped `$00CFE0` |
+| `$FF18CA`+`$2DA` | word | Rollover countdown, sign = direction | set `$0092E4`; stepped `$00D054`; loader `$00AB02` |
+| `$FF2418` | byte | Rain or snow; also blocks the crash spin | `$002B30`; tested `$009336` |
 | `$FF18CA`+`$70` | word | Picture snapshot: steering input | `$00683A` copies `+$20` |
 | `$FF18CA`+`$74` | long | Picture snapshot: physical track position | `$00682E` copies `+0` |
 | `$FF18CA`+`$78` | long | Picture snapshot: secondary position | `$006834` copies `+$4A` |
