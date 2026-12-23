@@ -2001,7 +2001,7 @@ do not show the same arrangement, the nearer one is used as it is.
   the ROM art, without a game instance. `--sheets` writes comparison pictures.
 - `tools/hud_vector_probe.py`: the same recognition in real races.
 
-Speech bubbles and other plain sprites are still native pixels.
+Other sprites: §17 (cars) and §18 (objects, messages).
 
 ## 17. Cars as vectors (task 47)
 
@@ -2052,3 +2052,47 @@ filter and no raster art is involved.
 - `TG2_CAR_VECTOR=0` shows the native cars for comparison. `tg2_video` reports
   `vector_cars`, `native_cars`, `crash_frames`, `roll_frames`, `jump_frames`, `wheel_dust`,
   `native_dust` and `unknown_car`.
+
+## 18. Roadside objects and messages as vectors (task 49)
+
+The same technique as the cars: a drawing is recognised by its size and a hash of
+its colours, redrawn as flat polygons in the game's own colour indices, and left
+native when it is not known.
+
+### 18.1 Objects (`tg2_objects.c`, `tg2_plants.c`)
+
+- The 64 races use 42 object drawings; mirrored ones are recognised by the same
+  entry. Signs, barriers, barrels, tyres, ramps, pole heads and pick-ups are drawn
+  by hand.
+- Plants and rocks are dithered in the original. Every coloured pixel becomes a
+  pointed leaf (`tg2_art_leaves`) or a facet with shared corners
+  (`tg2_art_stone`), built at run time from the sprite on screen, so the
+  repository holds no cartridge art.
+- A pole's shaft is a set of straight vertical bands, one sample row for any
+  height (`tg2_shaft_vector`), with the head over it.
+- **Tunnel lamps (`$82`)** hang `1.5 * (scale >> 5)` above the road. The game
+  authored them up to 40% wider than perspective asks for at middle distance, and
+  all white from the fifth size down; `lamp_size` and the palette swap in
+  `paint_vector` keep both. They are painted after the tunnel walls.
+- Kinds `$8A`, `$FC`, `$FD`, `$F8` and `$F9` have no object drawing to replace: the
+  last four are the tunnel mouths (§16) and `$8A` is the start/finish gantry, a
+  plain red rectangle on two columns of straight vertical bands. It stays native.
+- A tunnel mouth is placed with a fraction of a row. Where that raises the opening
+  it repeats the opening's own first row; it used to show the scenery behind.
+
+### 18.2 Messages (`tg2_message.c`)
+
+- The cartridge keeps 26 messages: 11 yellow notices and 15 speech bubbles. They
+  are unpacked at `$FF9F3C` (see [RAM_MAP.md](RAM_MAP.md)). The lap digit before
+  LAPS LEFT, PAUSE and the player's name on the grid are separate.
+- Three alphabets cover them: tall yellow, low yellow, and black for the bubbles.
+  A letter is one closed outline plus its holes, so its border has no bumps.
+- `prepare_messages` groups the sprites from tile `$1A9` (messages, name) and
+  `$19F` (PAUSE), crops them and looks the picture up. The name is read cell by
+  cell, so any name works. The cartridge draws O and 0 alike.
+- They are painted last, over the HUD.
+
+`TG2_OBJECT_VECTOR=0` and `TG2_HUD_VECTOR=0` show the native drawings.
+`tg2_video` reports `vector_objects`, `native_objects` (promoted, but with an
+unknown drawing), `left_native` (pieces never promoted, by kind),
+`vector_messages`, `native_messages` and `unknown_message` (its hash).

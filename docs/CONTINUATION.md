@@ -60,6 +60,10 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
+- **Messages, speech bubbles, roadside objects and poles at N× — task 49:
+  done**, owner-accepted 2026-12-23, not part of v0.8.0. Details:
+  [task 49](tasks/49-highres-objects-messages.md). The stage backgrounds are
+  still native; the owner put them off as a much larger job.
 - **Crash poses and wheel dust at N× — task 48: done**, owner-accepted
   2026-12-23, on `main`, not released. The spin, the rollover and the jump with
   their shadows, and the dust, smoke and sparks from the wheels are vectors.
@@ -84,8 +88,8 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   accepted on 2026-12-08). Poles `$83/$84/$BD` are one N× actor drawn from
   head/shaft model 0 with the game's stacking, steady at 30 and 60 fps.
   Found while testing it: the start/finish banner crossed the widescreen
-  margins; it now ends at its poles (`25f142c`, accepted). Still native at N×:
-  `$82`, `$FC/$FD` (Japan), `$F8/$F9`. See
+  margins; it now ends at its poles (`25f142c`, accepted). The kinds then
+  left native were settled in task 49. See
   [task 38](tasks/38-highres-poles.md).
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority
   checker-versus-renderer diagnosis, not fixed. Stage 2 is **daytime**, not

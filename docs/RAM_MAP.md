@@ -15,6 +15,8 @@ unknown fields remain zero in `game/game.toml` rather than borrowing Sonic data.
 | `$FF16BE` | word | Attract/demo selection index (0..63) | `$001E58`, `$001E9E..001EAC`, indexes ROM `$01B8E8` |
 | `$FF241C` | long | Selected attract descriptor pointer | `$001E5E` stores through A3-$5FEC |
 | `$FF9F3C` | buffer | Graphics/decompression working buffer | `$01E816..01E840` |
+| `$FF9F3C` | buffer | In a race: message bank. `long +4` = offset of the tiles; from `+8`, 26 entries of `word pieces, long offset`; a piece is `y.w, size.b, 0, tile.w, x.w`. Same in all 64 races | loader `$0102DC` (D0 = message 1..26, D1 = priority); player state at `$FF18CA + $2A2`; tiles sent to VRAM tile `$1A9` |
+| `$FF1680` | 12 bytes | Player 1's name, ASCII, padded with `.` | drawn on the grid by `$002C56` with the font unpacked from `$0A011C` |
 
 The canonical game-mode field has not yet been established. Race timing,
 player speed, road/raster and input state are listed below.

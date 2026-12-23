@@ -56,3 +56,4 @@ the machine-resource rules, and never trigger CI.
 | [46](46-highres-s5.md) | HUD, weather and tunnels at N× (S5) | Done, owner-accepted 2026-12-22; merged to `main`, not released. |
 | [47](47-highres-cars.md) | Cars at N× as vectors | Done, owner-accepted 2026-12-22; merged to `main`, not released. |
 | [48](48-highres-crash-dust.md) | Crash poses and wheel dust at N× | Done, owner-accepted 2026-12-23; merged to `main`, not released. |
+| [49](49-highres-objects-messages.md) | Messages, speech bubbles, roadside objects and poles at N× | Done, owner-accepted 2026-12-23; not part of v0.8.0. |
