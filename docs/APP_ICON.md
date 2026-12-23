@@ -1,7 +1,10 @@
 # Application artwork and desktop identity
 
-The owner selected **Crest of Fire**, original generated airbrush-style artwork
-with a silver sports car and a warm sunset. The authoritative 1024×1024 master
+The owner selected **Banked Turn** on 2026-12-23: original generated
+airbrush-style artwork with an invented racing prototype on an abstract yellow
+and red background, closer to the style of the game's cover. It replaced
+**Crest of Fire** (silver sports car at sunset, v0.1.0 to v0.8.1); the
+validation results below were measured with that earlier picture. The authoritative 1024×1024 master
 is `tools/release/tg2recomp.png`. It is shared by the README, AppImage icon,
 macOS bundle icon and GitHub social preview. No cover artwork, logos or
 ROM-derived graphics are included. Exact prompts and generation settings live

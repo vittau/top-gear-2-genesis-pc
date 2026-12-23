@@ -40,7 +40,8 @@ geometry rather than copying a binary template from
 [Apple Design Resources](https://developer.apple.com/design/resources/).
 
 No binary master or comparison image is added to git. The approved master,
-Windows ICO, embedded detail PNG and Linux icon are byte-identical to main:
+Windows ICO, embedded detail PNG and Linux icon are byte-identical to main
+(hashes of the earlier Crest of Fire picture, replaced on 2026-12-23):
 
 - Master/Linux PNG SHA256: `8b0094d4e8c5e2f7d7a32cf0e3f463faeab409f373a476921ce276dd1a938236`.
 - Windows ICO SHA256: `2787e151df57531ee9958ab6ea2e5b14c6eaf2413e9bf9d2b00b708300f189f5`.

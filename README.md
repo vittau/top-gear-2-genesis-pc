@@ -1,6 +1,6 @@
 # Top Gear 2 Recomp
 
-<p align="center"><img src="tools/release/tg2recomp.png" width="128" alt="TG2Recomp: silver sports car at a fiery sunset"></p>
+<p align="center"><img src="tools/release/tg2recomp.png" width="128" alt="TG2Recomp: silver, indigo and red racing prototype banking through a yellow and red blur"></p>
 
 A native, widescreen, 60 fps static recompilation of *Top Gear 2* (USA) for
 the Sega Genesis / Mega Drive.

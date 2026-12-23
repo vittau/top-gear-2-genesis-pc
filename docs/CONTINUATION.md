@@ -9,7 +9,8 @@ The latest public release is **v0.8.1**, tagged at `8b112eb` and published on
 three platforms green). It added to v0.8.0 the messages, speech bubbles,
 roadside objects, poles and tunnel lamps as vectors at N× (task 49) and the fix
 for the strip of scenery at the top of some tunnel mouths (`865c1c5`). `main`
-has no unreleased code.
+since then has only the new application icon ([APP_ICON.md](APP_ICON.md)),
+not released.
 
 v0.8.0 was tagged at `ed06fa4` and published on
 2026-12-23 ([release notes](../release/v0.8.0.md), CI run 51379456075, all

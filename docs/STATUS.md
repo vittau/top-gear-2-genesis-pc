@@ -1,7 +1,7 @@
 # Project status (2026-12-23)
 
-The latest public release is **v0.8.1** (2026-12-23); `main` has no unreleased
-code. [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
+The latest public release is **v0.8.1** (2026-12-23); `main` also has the new
+application icon, not released. [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
 open work; older checkpoints are in
 [the archived log](history/continuation-log-2026-11.md).
 

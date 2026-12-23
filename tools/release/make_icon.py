@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compose icon variants from the approved, generated 1024px Crest of Fire master.
+"""Compose icon variants from the approved, generated 1024px Banked Turn master.
 
 Pillow is needed only to regenerate artwork, never to build/run/package the game.
   python3 tools/release/make_icon.py --all
@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / 'tools/release/tg2recomp.png'
-CROP = (0.02, 0.27, 0.94, 0.99)  # approved same-car front/headlights detail
+CROP = (0.03, 0.06, 0.95, 0.98)  # same picture, slightly tighter on the car
 SIZES = (16, 24, 32, 48, 64, 256)
 
 
