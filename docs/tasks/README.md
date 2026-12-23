@@ -55,4 +55,4 @@ the machine-resource rules, and never trigger CI.
 | [45](45-race60-road-motion.md) | 60 fps road motion steps at the game's picture rate | Done: stripe phase re-taken at the interpolated view position (`163ab73`); 60 fps road audit passes on Cologne and Frankfurt; owner accepted it on 2026-12-08. |
 | [46](46-highres-s5.md) | HUD, weather and tunnels at N× (S5) | Done, owner-accepted 2026-12-22; merged to `main`, not released. |
 | [47](47-highres-cars.md) | Cars at N× as vectors | Done, owner-accepted 2026-12-22; merged to `main`, not released. |
-| [48](48-highres-crash-dust.md) | Crash poses and wheel dust at N× | Implemented on `highres-crash`; waiting for the owner's visual check. |
+| [48](48-highres-crash-dust.md) | Crash poses and wheel dust at N× | Done, owner-accepted 2026-12-23; merged to `main`, not released. |

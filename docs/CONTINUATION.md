@@ -60,11 +60,11 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Crash poses and wheel dust at N× — task 48: waiting for the owner's visual
-  check** (branch `highres-crash`, 2026-12-23). The spin, the rollover and the
-  jump with their shadows, and the dust, smoke and sparks from the wheels are vectors. Details:
-  [task 48](tasks/48-highres-crash-dust.md). Do not publish a release before
-  the owner asks for one.
+- **Crash poses and wheel dust at N× — task 48: done**, owner-accepted
+  2026-12-23, on `main`, not released. The spin, the rollover and the jump with
+  their shadows, and the dust, smoke and sparks from the wheels are vectors.
+  Details: [task 48](tasks/48-highres-crash-dust.md). Do not publish a release
+  before the owner asks for one.
 - **Frankfurt (Germany 3) native road at N× — task 44: done** (fixed on
   `main` in `09124e0`; the owner played Frankfurt at 4× with 60 fps and
   accepted it on 2026-12-08). Cause: the N×
