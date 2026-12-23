@@ -293,9 +293,14 @@ static const Tg2CarArt *known_art(const Tg2KnownArt *known, Tg2CarArt *art, int 
         else if (hash_texels(texels, w, h, 1) == known[i].hash) *mirror = 1;
         else continue;
         if (!art[i].samples) {
-            Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL};
-            if (!a.samples) return NULL;
+            Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL, NULL};
+            unsigned char *plain = malloc((size_t)w * (size_t)h);
+            if (!a.samples || !plain) { free(a.samples); free(plain); return NULL; }
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) plain[y * w + x] = texels[y * w + (*mirror ? w - 1 - x : x)] & 15u;
+            a.texels = plain;
             known[i].draw(&a);
+            free(plain);
             art[i] = (Tg2CarArt){w, h, a.samples};
         }
         return &art[i];
@@ -353,7 +358,7 @@ const Tg2CarArt *tg2_flame_vector(const unsigned char *texels, int w, int h, int
         else if (hash_texels(texels, w, h, 1) == k_flame[i].hash) *mirror = 1;
         else return NULL;
         if (!art[i].samples) {
-            Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL};
+            Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL, NULL};
             if (!a.samples) return NULL;
             tg2_art_poly(&a, FLAME_OUTLINE, k_flame[i].outline, k_flame[i].outlines);
             tg2_art_poly(&a, FLAME_FIRE, k_flame[i].fire, k_flame[i].fires);
@@ -450,10 +455,43 @@ const Tg2CarArt *tg2_air_shadow_vector(const unsigned char *texels, int w, int h
         v[at * 2] = (float)r; v[back * 2] = (float)l;
         v[at * 2 + 1] = v[back * 2 + 1] = (float)top + (at == 0 ? 0 : at > rows ? (float)rows : (float)y + 0.5f);
     }
-    Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL};
+    Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL, NULL};
     if (!a.samples) return NULL;
     tg2_art_poly(&a, SHADOW, v, (rows + 2) * 4);
     kept[count].hash = hash;
     kept[count].art = (Tg2CarArt){w, h, a.samples};
+    return &kept[count++].art;
+}
+static int objects_on(void) {
+    static int off = -1;
+    if (off < 0) {
+        const char *env = getenv("TG2_OBJECT_VECTOR");
+        off = env && env[0] == '0';
+    }
+    return !off;
+}
+const Tg2CarArt *tg2_object_vector(const unsigned char *texels, int w, int h, int *mirror) {
+    static Tg2CarArt art[TG2_OBJECT_COUNT];
+    return objects_on() ? known_art(tg2_object_art, art, TG2_OBJECT_COUNT, texels, w, h, mirror) : NULL;
+}
+const Tg2CarArt *tg2_shaft_vector(const unsigned char *texels, int w, int h) {
+    enum { KEPT = 8, WIDEST = 16 };
+    static struct { unsigned char row[WIDEST]; Tg2CarArt art; } kept[KEPT];
+    static int count;
+    unsigned char row[WIDEST] = {0};
+    if (!objects_on() || w > WIDEST) return NULL;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!y) row[x] = texels[x] & 15u;
+            else if ((texels[y * w + x] & 15u) != row[x]) return NULL;
+        }
+    for (int i = 0; i < count; ++i)
+        if (kept[i].art.width == w && !memcmp(kept[i].row, row, sizeof row)) return &kept[i].art;
+    if (count == KEPT) return NULL;
+    unsigned char *samples = malloc((size_t)w * Q);
+    if (!samples) return NULL;
+    for (int x = 0; x < w * Q; ++x) samples[x] = row[x / Q];
+    memcpy(kept[count].row, row, sizeof row);
+    kept[count].art = (Tg2CarArt){w, 0, samples};
     return &kept[count++].art;
 }

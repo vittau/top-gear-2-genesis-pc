@@ -243,7 +243,9 @@ static int tabulated(unsigned kind) {
     return kind == 0x80 || kind == 0xF0 || kind == 0x94 || kind == 0x85 ||
            kind == 0x99 || kind == 0x9A || kind == 0x86 || kind == 0x96 ||
            kind == 0x81 || kind == 0x93 || kind == 0x97 || kind == 0xA1 ||
-           kind == 0xA2 || kind == 0xA3 || kind == 0xA4;
+           kind == 0xA2 || kind == 0xA3 || kind == 0xA4 || kind == 0x87 ||
+           kind == 0x90 || kind == 0x95 || kind == 0xA5 ||
+           (kind >= 0x8B && kind <= 0x8D) || (kind >= 0x9B && kind <= 0x9F);
 }
 static unsigned car_model(unsigned guest, unsigned *level) {
     for (unsigned row = 0; row < 24; ++row) {
@@ -457,8 +459,10 @@ typedef struct {
 typedef struct {
     Tg2Actor actor;
     int art, promoted;
-    const Tg2CarArt *vector; /* the car's vector drawing, or NULL          */
+    const Tg2CarArt *vector; /* the car's or object's vector drawing, or NULL */
     int mirror;
+    const Tg2CarArt *head_vector;               /* compound pole: its head's */
+    int head_mirror;
     int head;            /* compound pole: head art layered over `art` (-1) */
     double head_dy;      /* its base, model-0 texels above the anchor       */
     float size, stepped_size;
@@ -887,6 +891,15 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
         /* The composite's height was built for the continuous size. */
         if (a->compound) { p->size=(float)a->continuous; p->continuous_size=1; }
         if (a->car) p->vector=tg2_car_vector(art_cache[model].texels,art_cache[model].w,art_cache[model].h,&p->mirror);
+        else if (p->head<0) p->vector=tg2_object_vector(art_cache[model].texels,art_cache[model].w,art_cache[model].h,&p->mirror);
+        else {
+            const Art *top=&art_cache[p->head];
+            p->head_vector=tg2_object_vector(top->texels,top->w,top->h,&p->head_mirror);
+            if (p->head_vector && model!=p->head) {
+                p->vector=tg2_shaft_vector(art_cache[model].texels,art_cache[model].w,art_cache[model].h);
+                if (!p->vector) p->head_vector=NULL;
+            }
+        }
         if (a->player && !p->vector) continue;     /* stays native */
         p->art=model; p->promoted=1;
         for(int n=0;n<g->w*g->h;++n) if(g->texels[n]) {
@@ -923,14 +936,18 @@ void tg2_actors_note_sat(int index, unsigned pieces, unsigned inside, unsigned m
     }
 }
 static unsigned vector_cars, native_cars;
-/* A car's vector drawing: exact shapes averaged over each output pixel, about
- * four samples across, with the palette line and priority of its sprites. */
-static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
-    const Tg2Actor *a=&p->actor; const Tg2CarArt *art=p->vector;
-    double k=p->size*c->scale, ax=(a->x+c->origin)*c->scale, ay=a->y*c->scale;
-    int sw=art->width*TG2_CAR_SAMPLES, sh=art->height*TG2_CAR_SAMPLES;
+static unsigned vector_objects, native_objects;           /* since start */
+/* A vector drawing: exact shapes averaged over each output pixel, four samples
+ * across or more (the leaves of a distant tree are finer than a pixel), with
+ * the palette line and priority of its sprites. `m` is the native art it
+ * replaces, `rise` how many of its pixels above the anchor it stands. */
+static void paint_vector(const Tg2ActorCanvas *c, Prepared *p, const Art *m, const Tg2CarArt *art, int mirror, double rise) {
+    enum { TAPS = 8 };
+    const Tg2Actor *a=&p->actor;
+    double k=p->size*c->scale, ax=(a->x+c->origin)*c->scale, ay=a->y*c->scale+rise*k;
+    int sw=art->width*TG2_CAR_SAMPLES, sh=(art->height?art->height:m->h)*TG2_CAR_SAMPLES;
     double unit=TG2_CAR_SAMPLES/k;              /* samples per output pixel */
-    int taps=(int)ceil(fmin(unit,4)); double gap=unit/taps;
+    int taps=(int)ceil(a->car?fmin(unit,4):fmin(unit,fmax(4,fmin(TAPS,unit/3)))); double gap=unit/taps;
     unsigned attr=0;
     for (int n=0;n<m->w*m->h && !attr;++n) attr=m->texels[n]&0xB0u ? m->texels[n] : 0;
     int high=attr>>7, base=attr&48;
@@ -945,10 +962,10 @@ static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
         uint32_t pal[16];
         for (int n=0;n<16;++n) pal[n]=genesis_dac_cram_to_argb(c->state[row].cram[base+(n==TG2_CAR_SHADOW?5:n)],0);
         double top=((y-ay)/k-m->y0)*TG2_CAR_SAMPLES;
-        const unsigned char *rows[4]; int whole=1;
+        const unsigned char *rows[TAPS]; int whole=1;
         for (int j=0;j<taps;++j) {
             int sy=(int)floor(top+(j+0.5)*gap);
-            rows[j]=sy>=0 && sy<sh ? art->samples+(size_t)sy*sw : NULL;
+            rows[j]=sy>=0 && sy<sh ? art->samples+(art->height?(size_t)sy*sw:0) : NULL;
             whole&=rows[j]!=NULL;
         }
         uint32_t *line=c->pixels+(size_t)y*c->stride;
@@ -958,10 +975,10 @@ static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
             int tread=front==TG2_FRONT_TREAD && a->player;
             int blocked=!tread && front && front-1>=a->first_piece;
             double left=((x-ax)/k-m->x0)*TG2_CAR_SAMPLES;
-            int at[4], inside=whole;
+            int at[TAPS], inside=whole;
             for (int i=0;i<taps;++i) {
                 int sx=(int)floor(left+(i+0.5)*gap);
-                at[i]=sx<0 || sx>=sw ? -1 : p->mirror ? sw-1-sx : sx;
+                at[i]=sx<0 || sx>=sw ? -1 : mirror ? sw-1-sx : sx;
                 inside&=at[i]>=0;
             }
             /* Most pixels lie within one flat colour. */
@@ -1001,6 +1018,7 @@ static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
     }
 }
 void tg2_actors_cars(unsigned *vector, unsigned *native) { *vector=vector_cars; *native=native_cars; }
+void tg2_actors_objects(unsigned *vector, unsigned *native) { *vector=vector_objects; *native=native_objects; }
 void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown, unsigned *jump) {
     *jump=jump_frames; *unknown=unknown_frames; *crash=crash_frames[0]; *roll=crash_frames[1]; *dust=dust_drawn; *native_dust=dust_native;
 }
@@ -1048,7 +1066,14 @@ void tg2_actors_paint(const Tg2ActorCanvas *c, int player) {
         double k=p->size*c->scale, ax=(a->x+c->origin)*c->scale, ay=a->y*c->scale;
         p->drawn_x=ax;p->drawn_y=ay;p->draw_origin=c->origin;p->draw_scale=c->scale;
         if (a->car) { if (p->vector) ++vector_cars; else ++native_cars; }
-        if (p->vector) { paint_car(c,p,m); goto traced; }
+        if (p->head_vector) {
+            /* A pole: its shaft, unless it is all head, then the head. */
+            if (p->vector) paint_vector(c,p,m,p->vector,0,0);
+            paint_vector(c,p,&art_cache[p->head],p->head_vector,p->head_mirror,p->head_dy);
+            ++vector_objects; goto traced;
+        }
+        if (!a->car) { if (p->vector) ++vector_objects; else ++native_objects; }
+        if (p->vector) { paint_vector(c,p,m,p->vector,p->mirror,0); goto traced; }
         double radius=fmax(1,1/k)*0.5;
         /* A compound pole: `m` is its shaft (or, alone, its head) and `h`
          * the head layered over it at a fractional offset. */

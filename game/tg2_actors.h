@@ -121,6 +121,8 @@ typedef struct Tg2ActorCanvas {
 void tg2_actors_paint(const Tg2ActorCanvas *canvas, int player);
 /* Cars of the last paint drawn as vectors, and visible sprite cars left as pixels. */
 void tg2_actors_cars(unsigned *vector, unsigned *native);
+/* Roadside objects drawn since start: as vectors, and as scaled pixels. */
+void tg2_actors_objects(unsigned *vector, unsigned *native);
 /* Totals since start: frames of a crash (spin or rollover) and of the rollover
  * alone, dust and thrown-car shadows drawn, the same left native,
  * frames whose player car is no known drawing, frames of a jump. */

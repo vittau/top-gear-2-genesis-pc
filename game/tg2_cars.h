@@ -29,6 +29,12 @@ const Tg2CarArt *tg2_dust_vector(const unsigned char *texels);
  * its checkered pixels become one half-transparent shape. NULL when they are
  * anything else. */
 const Tg2CarArt *tg2_air_shadow_vector(const unsigned char *texels, int w, int h);
+/* The same for signs, barrels, plants and pole heads (tg2_objects.c).
+ * TG2_OBJECT_VECTOR=0 disables. */
+const Tg2CarArt *tg2_object_vector(const unsigned char *texels, int w, int h, int *mirror);
+/* The shaft of a pole: straight bands from top to bottom, whatever its height.
+ * The drawing has height 0: one row of samples for all rows. */
+const Tg2CarArt *tg2_shaft_vector(const unsigned char *texels, int w, int h);
 
 #ifdef __cplusplus
 }

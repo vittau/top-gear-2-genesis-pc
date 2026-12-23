@@ -27,6 +27,8 @@ void tg2_video_command(int id, const char *json) {
     unsigned vector, plain;
     tg2_actors_cars(&vector, &plain);
     n += snprintf(out+n, sizeof out-n, ",\"vector_cars\":%u,\"native_cars\":%u", vector, plain);
+    tg2_actors_objects(&vector, &plain);
+    n += snprintf(out+n, sizeof out-n, ",\"vector_objects\":%u,\"native_objects\":%u", vector, plain);
     unsigned crash, roll, dust, native_dust, unknown, jump;
     tg2_actors_crash(&crash, &roll, &dust, &native_dust, &unknown, &jump);
     n += snprintf(out+n, sizeof out-n, ",\"crash_frames\":%u,\"roll_frames\":%u,\"wheel_dust\":%u,\"native_dust\":%u,\"unknown_car\":%u,\"jump_frames\":%u",

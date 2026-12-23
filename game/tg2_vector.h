@@ -8,7 +8,12 @@ enum { Q = TG2_CAR_SAMPLES, SHADOW = TG2_CAR_SHADOW, MAX_POINTS = 48 };
 /* `map` places parts given in the straight car's coordinates (x from, x to;
  * piecewise linear, ends with from < 0). NULL = unchanged. */
 typedef struct { float from, to; } Map;
-typedef struct { unsigned char *samples; int width, height; const Map *map; } Art;
+typedef struct {
+    unsigned char *samples;
+    int width, height;
+    const Map *map;
+    const unsigned char *texels;    /* the native drawing, colours only, not mirrored */
+} Art;
 
 /* All in native pixel units; colour 0 cuts a hole. */
 void tg2_art_fill(Art *a, int colour, const double (*p)[2], int count);
@@ -37,3 +42,9 @@ extern const Tg2KnownArt tg2_roll_art[TG2_ROLL_COUNT];
 /* The jump (tg2_jump.c). */
 enum { TG2_JUMP_COUNT = 5 };
 extern const Tg2KnownArt tg2_jump_art[TG2_JUMP_COUNT];
+/* Roadside objects (tg2_plants.c, tg2_objects.c). */
+/* Rows from `rows` on (trunk, shadow) are left out. */
+void tg2_art_leaves(Art *a, double length, double width, int style, int rows);
+void tg2_art_stone(Art *a);
+enum { TG2_OBJECT_COUNT = 35 };
+extern const Tg2KnownArt tg2_object_art[TG2_OBJECT_COUNT];
