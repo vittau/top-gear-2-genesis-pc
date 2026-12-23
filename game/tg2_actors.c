@@ -581,8 +581,8 @@ static struct {
     unsigned char texels[CAR_MAX_H][CAR_MAX_W];
 } plane_car;
 /* Totals for qualification: frames of the crash (all, rollover), dust drawn,
- * dust left native, frames whose plane-A car is no known drawing. */
-static unsigned crash_frames[2], dust_drawn, dust_native, unknown_frames;
+ * dust left native, frames whose player car is no known drawing, jumps. */
+static unsigned crash_frames[2], dust_drawn, dust_native, unknown_frames, jump_frames;
 static int plane_scroll(const GVDP *v, int line) {
     int mode = v->reg[11] & 3, y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
     return (int)(tg2_word(v->vram, ((v->reg[13] & 63u) << 10) + (unsigned)y * 4) & 511);
@@ -662,8 +662,8 @@ void tg2_actors_strip_plane_car(const GVDP *v, int line, int nw, GVDPRasterRow *
  * halves of the shadow of the thrown car (drawn whole with the first, the other
  * has no art): SAT entry, place and drawing. */
 enum { FLAME_W = 24, FLAME_H = 8 };
-enum { FLAME = 0, DUST = 1, SHADOW_BELOW = 2 };
-static struct { int link, x, y, mirror, taken, kind; unsigned base; const Tg2CarArt *art; } flames[2];
+enum { FLAME = 0, DUST = 1, SHADOW_BELOW = 2, MAX_FLAMES = 4 };
+static struct { int link, x, y, mirror, taken, kind; unsigned base; const Tg2CarArt *art; } flames[MAX_FLAMES];
 static unsigned flame_count;
 int tg2_actors_tread_sprite(unsigned attr, unsigned size, int line) {
     return size == 8 && line >= 190 && (attr == 0x818F || attr == 0x898F || attr == 0x8192 || attr == 0x8992);
@@ -683,19 +683,21 @@ static void prepare_dust(const GVDP *v, int link, unsigned attr, int x, int y) {
     flames[flame_count].kind = DUST;
     flames[flame_count++].base = (attr >> 9) & 48;
 }
-/* The shadow: eight tiles in two 32x8 low-priority sprites, side by side. */
-static void prepare_thrown_shadow(const GVDP *v, int link, unsigned attr, int x, int y) {
-    int mirror = !!(attr & 0x800);
+/* The shadow of the car in the air: two low-priority sprites side by side,
+ * 32x8 from tile $18F in the rollover, 24x16 from tile $126 in a jump. */
+static void prepare_air_shadow(const GVDP *v, int link, unsigned attr, unsigned first, int cols, int rows, int x, int y) {
+    enum { MOST = 64 * 16 };
+    unsigned char texels[MOST];
+    int mirror = !!(attr & 0x800), w = cols * 16, h = rows * 8;     /* both sprites */
     const Tg2CarArt *art = NULL;
-    if ((attr & 2047) == 0x18F) {
-        unsigned char texels[TG2_THROWN_SHADOW_H * TG2_THROWN_SHADOW_W];
-        for (int r = 0; r < TG2_THROWN_SHADOW_H; ++r) for (int c = 0; c < TG2_THROWN_SHADOW_W; ++c) {
-            unsigned b = v->vram[(0x18F * 32 + (unsigned)(c / 8 * 32 + r * 4 + (c & 7) / 2)) & 65535];
-            texels[r * TG2_THROWN_SHADOW_W + c] = (unsigned char)(c & 1 ? b & 15 : b >> 4);
+    if ((attr & 2047) == first) {
+        for (int r = 0; r < h; ++r) for (int c = 0; c < w; ++c) {
+            unsigned b = v->vram[((first + (unsigned)(c / 8 * rows + r / 8)) * 32 + (unsigned)((r & 7) * 4 + (c & 7) / 2)) & 65535];
+            texels[r * w + c] = (unsigned char)(c & 1 ? b & 15 : b >> 4);
         }
-        art = tg2_thrown_shadow_vector(texels);
+        art = tg2_air_shadow_vector(texels, w, h);
         if (!art) { ++dust_native; return; }
-        x -= mirror * 32;
+        x -= mirror * w / 2;
     }
     flames[flame_count].link = link; flames[flame_count].art = art;
     flames[flame_count].x = x; flames[flame_count].y = y;
@@ -703,15 +705,76 @@ static void prepare_thrown_shadow(const GVDP *v, int link, unsigned attr, int x,
     flames[flame_count].kind = SHADOW_BELOW;
     flames[flame_count++].base = (attr >> 9) & 48;
 }
+/* The car in a jump: a 32x8 and a 32x32 sprite (tiles $112 and $116) and the
+ * same two mirrored to their right. */
+enum { JUMP_W = 64, JUMP_H = 40 };
+static struct { int links[4], on; } jump_car;
+static void prepare_jump_car(const GVDP *v) {
+    unsigned sat = (v->reg[5] & 127u) << 9;
+    int link = 0, found = 0, x[4], y[4];
+    unsigned attrs[4];
+    jump_car.on = 0;
+    if (tg2_highres_scale() < 2 || art_count > TG2_MAX_ACTORS * 2 || !(v->reg[1] & 64)) return;
+    for (int n = 0; n < 64; ++n) {
+        unsigned e = sat + (unsigned)link * 8, attr = tg2_word(v->vram, e + 4), size = v->vram[(e + 2) & 65535];
+        int part = size == 12 && (attr & 0x17FF) == 0x112 ? 0 : size == 15 && (attr & 0x17FF) == 0x116 ? 1 : -1;
+        if (part >= 0) {
+            part += attr & 0x800 ? 2 : 0;
+            if (found & 1 << part) return;
+            found |= 1 << part;
+            jump_car.links[part] = link; attrs[part] = attr;
+            x[part] = (int)(tg2_word(v->vram, e + 6) & 1023) - 128;
+            y[part] = (int)(tg2_word(v->vram, e) & 1023) - 128;
+        }
+        link = v->vram[(e + 3) & 65535] & 127;
+        if (!link) break;
+    }
+    if (found != 15) return;
+    for (int i = 1; i < 4; ++i)
+        if (x[i] != x[0] + (i & 2) * 16 || y[i] != y[0] + (i & 1) * 8 || (attrs[i] ^ attrs[0]) & 0xE000) return;
+    unsigned char all[JUMP_H][JUMP_W], flags = (unsigned char)(((attrs[0] >> 9) & 48) | ((attrs[0] >> 8) & 128));
+    int lx = JUMP_W, ly = JUMP_H, ry = 0, mirror;
+    for (int r = 0; r < JUMP_H; ++r) for (int c = 0; c < JUMP_W / 2; ++c) {
+        unsigned tile = r < 8 ? 0x112u + (unsigned)c / 8 : 0x116u + (unsigned)(c / 8 * 4 + (r - 8) / 8);
+        unsigned b = v->vram[(tile * 32 + (unsigned)((r & 7) * 4 + (c & 7) / 2)) & 65535];
+        b = c & 1 ? b & 15 : b >> 4;
+        all[r][c] = all[r][JUMP_W - 1 - c] = (unsigned char)(b ? b | flags : 0);
+        if (!b) continue;
+        if (c < lx) lx = c;
+        if (r < ly) ly = r;
+        if (r + 1 > ry) ry = r + 1;
+    }
+    int w = JUMP_W - 2 * lx, h = ry - ly;
+    if (w <= 0 || h <= 0) return;
+    unsigned char *texels = malloc((size_t)w * (size_t)h);
+    if (!texels) return;
+    for (int r = 0; r < h; ++r) memcpy(texels + r * w, &all[ly + r][lx], (size_t)w);
+    const Tg2CarArt *vector = tg2_car_vector(texels, w, h, &mirror);
+    if (!vector) { free(texels); ++unknown_frames; return; }
+    jump_car.on = 1; ++jump_frames;
+    Prepared *p = &prepared[prepared_count++];
+    memset(p, 0, sizeof *p);
+    p->actor.car = p->actor.player = p->promoted = 1;
+    p->actor.high = flags >> 7;
+    p->actor.x = x[0] + JUMP_W / 2; p->actor.y = y[0] + JUMP_H;
+    p->actor.clip = 32767;
+    p->actor.first_piece = TG2_FRONT_TREAD - 1; /* nearer than any scenery */
+    p->vector = vector; p->mirror = 0; p->head = -1;
+    p->size = p->stepped_size = 1;
+    p->art = (int)art_count;
+    art_cache[art_count++] = (Art){0, ~0u, lx - JUMP_W / 2, ly - JUMP_H, w, h, texels};
+}
 static void prepare_flames(const GVDP *v) {
     unsigned sat = (v->reg[5] & 127u) << 9;
     int link = 0;
-    for (int n = 0; n < 64 && flame_count < 2; ++n) {
+    for (int n = 0; n < 64 && flame_count < MAX_FLAMES; ++n) {
         unsigned e = sat + (unsigned)link * 8, attr = tg2_word(v->vram, e + 4);
         int y = (int)(tg2_word(v->vram, e) & 1023) - 128, x = (int)(tg2_word(v->vram, e + 6) & 1023) - 128;
         if (v->vram[(e + 2) & 65535] == 5 && (attr == 0x818F || attr == 0x898F)) prepare_dust(v, link, attr, x, y);
         else if (v->vram[(e + 2) & 65535] == 12 && ((attr & ~0x800u) == 0x18F || (attr & ~0x800u) == 0x193))
-            prepare_thrown_shadow(v, link, attr, x, y);
+            prepare_air_shadow(v, link, attr, 0x18F, 4, 1, x, y);
+        else if (jump_car.on && v->vram[(e + 2) & 65535] == 9 && ((attr & 0x1FFF) == 0x126 || (attr & 0x1FFF) == 0x12C))
+            prepare_air_shadow(v, link, attr, 0x126, 3, 2, x, y);
         else if (tg2_actors_tread_sprite(attr, v->vram[(e + 2) & 65535], y)) {
             unsigned char all[FLAME_H][FLAME_W], cut[FLAME_H * FLAME_W];
             int x0 = FLAME_W, y0 = FLAME_H, x1 = 0, y1 = 0;
@@ -743,6 +806,7 @@ static void prepare_flames(const GVDP *v) {
     if (flame_count == 1 && !flames[0].art) flame_count = 0;    /* half a shadow */
 }
 int tg2_actors_flame(int link) {
+    for (int i = 0; i < 4 && jump_car.on; ++i) if (jump_car.links[i] == link) return 2;
     for (unsigned f = 0; f < flame_count; ++f) {
         if (flames[f].link != link) continue;
         for (unsigned i = 0; i < prepared_count && !flames[f].taken; ++i) {
@@ -791,7 +855,7 @@ static void paint_flames(const Tg2ActorCanvas *c, int below) {
     }
 }
 void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
-    plane_car.on=plane_car.unknown=0; flame_count=0;
+    plane_car.on=plane_car.unknown=jump_car.on=0; flame_count=0;
     for (unsigned i=0;i<art_count;++i) free(art_cache[i].texels);
     art_count=prepared_count=0; prepared_set=set;
     memset(native_kind,0,sizeof native_kind);
@@ -839,6 +903,7 @@ void tg2_actors_prepare(const GVDP *v, const Tg2ActorSet *set) {
         }
     }
     prepare_plane_car(v);
+    if (!plane_car.on) prepare_jump_car(v);
     prepare_flames(v);
 }
 unsigned tg2_actors_dropped(void) { return prepared_set?prepared_set->dropped:0; }
@@ -936,8 +1001,8 @@ static void paint_car(const Tg2ActorCanvas *c, Prepared *p, const Art *m) {
     }
 }
 void tg2_actors_cars(unsigned *vector, unsigned *native) { *vector=vector_cars; *native=native_cars; }
-void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown) {
-    *unknown=unknown_frames; *crash=crash_frames[0]; *roll=crash_frames[1]; *dust=dust_drawn; *native_dust=dust_native;
+void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown, unsigned *jump) {
+    *jump=jump_frames; *unknown=unknown_frames; *crash=crash_frames[0]; *roll=crash_frames[1]; *dust=dust_drawn; *native_dust=dust_native;
 }
 /* At rest (depth 0) the player's car stands in front of the tunnel walls and
  * the weather, which are painted between the two calls. While the opening

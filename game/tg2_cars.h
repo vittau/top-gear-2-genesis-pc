@@ -16,7 +16,8 @@ typedef struct Tg2CarArt {
 
 /* The vector drawing for a native car model given as w*h texels (low nibble =
  * colour), or NULL when it is not one of the known drawings (three while
- * driving, eight in the crash spin, nine in the rollover). *mirror is set when the model is the mirrored drawing. TG2_CAR_VECTOR=0 disables. */
+ * driving, eight in the crash spin, nine in the rollover, five
+ * in a jump). *mirror is set when the model is the mirrored drawing. TG2_CAR_VECTOR=0 disables. */
 const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *mirror);
 /* The same for one nitro flame (colours 11 and 12 only, cropped to its pixels). */
 const Tg2CarArt *tg2_flame_vector(const unsigned char *texels, int w, int h, int *mirror);
@@ -24,10 +25,10 @@ const Tg2CarArt *tg2_flame_vector(const unsigned char *texels, int w, int h, int
  * 16x16 sprite, unmirrored. */
 enum { TG2_DUST_SIZE = 16 };
 const Tg2CarArt *tg2_dust_vector(const unsigned char *texels);
-/* The shadow under the car thrown into the air: 64x8 checkered pixels become
- * one half-transparent shape. NULL when they are anything else. */
-enum { TG2_THROWN_SHADOW_W = 64, TG2_THROWN_SHADOW_H = 8 };
-const Tg2CarArt *tg2_thrown_shadow_vector(const unsigned char *texels);
+/* The shadow under a car in the air (64x8 in the rollover, 48x16 in a jump):
+ * its checkered pixels become one half-transparent shape. NULL when they are
+ * anything else. */
+const Tg2CarArt *tg2_air_shadow_vector(const unsigned char *texels, int w, int h);
 
 #ifdef __cplusplus
 }

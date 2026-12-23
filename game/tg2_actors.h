@@ -84,7 +84,8 @@ void tg2_actors_strip_plane_car(const struct GVDP *v, int line, int nw, struct G
 /* The nitro flame shares the raw sprites of the tyre marks (TG2_FRONT_TREAD).
  * Returns 1 when its pixels in SAT entry `link` (all but colour 5) are drawn as
  * a vector over the player's vector car, and so must leave the native row; 2
- * for the dust of a wheel, whose pixels leave whatever their colour. */
+ * for the dust of a wheel, the shadow of a car in the air and the sprites of the
+ * jumping car, whose pixels leave whatever their colour. */
 int tg2_actors_flame(int link);
 int tg2_actors_tread_sprite(unsigned attr, unsigned size, int line);
 /* Whether actor `index` of the prepared set will be painted (its native
@@ -122,8 +123,8 @@ void tg2_actors_paint(const Tg2ActorCanvas *canvas, int player);
 void tg2_actors_cars(unsigned *vector, unsigned *native);
 /* Totals since start: frames of a crash (spin or rollover) and of the rollover
  * alone, dust and thrown-car shadows drawn, the same left native,
- * frames whose plane-A car is no known drawing. */
-void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown);
+ * frames whose player car is no known drawing, frames of a jump. */
+void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown, unsigned *jump);
 /* JSON array of the prepared actors and the last paint's results. */
 int tg2_actors_json(char *out, int capacity);
 int tg2_actors_stats_json(char *out, int capacity);

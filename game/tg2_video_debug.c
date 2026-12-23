@@ -27,10 +27,10 @@ void tg2_video_command(int id, const char *json) {
     unsigned vector, plain;
     tg2_actors_cars(&vector, &plain);
     n += snprintf(out+n, sizeof out-n, ",\"vector_cars\":%u,\"native_cars\":%u", vector, plain);
-    unsigned crash, roll, dust, native_dust, unknown;
-    tg2_actors_crash(&crash, &roll, &dust, &native_dust, &unknown);
-    n += snprintf(out+n, sizeof out-n, ",\"crash_frames\":%u,\"roll_frames\":%u,\"wheel_dust\":%u,\"native_dust\":%u,\"unknown_car\":%u",
-                  crash, roll, dust, native_dust, unknown);
+    unsigned crash, roll, dust, native_dust, unknown, jump;
+    tg2_actors_crash(&crash, &roll, &dust, &native_dust, &unknown, &jump);
+    n += snprintf(out+n, sizeof out-n, ",\"crash_frames\":%u,\"roll_frames\":%u,\"wheel_dust\":%u,\"native_dust\":%u,\"unknown_car\":%u,\"jump_frames\":%u",
+                  crash, roll, dust, native_dust, unknown, jump);
     n += snprintf(out + n, sizeof out - n,
                   ",\"race60\":%d,\"presentation_delay_frames\":%d,\"presentation_frame\":%llu,"
                   "\"from_frame\":%llu,\"to_frame\":%llu,\"phase_num\":%u,\"phase_den\":%u",

@@ -336,19 +336,8 @@ static void draw_front_wide(Art *a) {
     tg2_art_ellipse(a, 14, 49.5, 26.5, 0.5, 0.6);
     tg2_art_ellipse(a, 14, 49.5, 29.5, 0.5, 0.6);
 }
-/* A part of the front view and its mirror image. */
-static void both(Art *a, int colour, const float *v, int values) {
-    float m[MAX_POINTS * 2];
-    for (int i = 0; i < values; ++i) m[i] = i & 1 ? v[i] : (float)a->width - v[i];
-    tg2_art_poly(a, colour, v, values);
-    tg2_art_poly(a, colour, m, values);
-}
-static void both_line(Art *a, int colour, double width, const float *v, int values) {
-    float out[MAX_POINTS * 2];
-    both(a, colour, out, tg2_art_stroke(out, width, v, values));
-}
-#define B(colour, ...) both(a, colour, VALUES(__VA_ARGS__))
-#define BLINE(colour, width, ...) both_line(a, colour, width, VALUES(__VA_ARGS__))
+#define B(colour, ...) tg2_art_both(a, colour, VALUES(__VA_ARGS__))
+#define BLINE(colour, width, ...) tg2_art_both_line(a, colour, width, VALUES(__VA_ARGS__))
 static void draw_front(Art *a) {
     P(SHADOW, 9,33, 41,33, 41,35, 9,35);
     B(1, 25,4, 10,4, 7.4,5.2, 5,7.4, 3.4,9.4, 2.4,11.6, 1,13, 0,15, 0,30, 1,31, 3,33, 25,33);

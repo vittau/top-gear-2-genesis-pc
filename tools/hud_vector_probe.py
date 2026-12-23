@@ -67,7 +67,7 @@ def check(index: int, a) -> dict:
     finally:
         r.stop()
     manifests = manifest_counts(out)
-    crash = {k: seen.get(k) for k in ('crash_frames', 'roll_frames', 'wheel_dust', 'native_dust', 'unknown_car')} if a.crash else {}
+    crash = {k: seen.get(k) for k in ('crash_frames', 'roll_frames', 'jump_frames', 'wheel_dust', 'native_dust', 'unknown_car')} if a.crash else {}
     crashed = not a.crash or bool(crash['wheel_dust'] and not crash['native_dust'] and not crash['unknown_car']
                                   and (crash['crash_frames'] or seen.get('weather_particles')))
     return dict(race=index, frames=frames, native_pieces=worst, fewest_vector_cars=fewest, native_cars=plain, weather=seen.get('weather_particles'),

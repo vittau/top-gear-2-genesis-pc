@@ -303,7 +303,7 @@ static const Tg2CarArt *known_art(const Tg2KnownArt *known, Tg2CarArt *art, int 
     return NULL;
 }
 const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *mirror) {
-    static Tg2CarArt drive[DRIVE_COUNT], spin[TG2_SPIN_COUNT], roll[TG2_ROLL_COUNT];
+    static Tg2CarArt drive[DRIVE_COUNT], spin[TG2_SPIN_COUNT], roll[TG2_ROLL_COUNT], jump[TG2_JUMP_COUNT];
     static int off = -1;
     if (off < 0) {
         const char *env = getenv("TG2_CAR_VECTOR");
@@ -312,7 +312,8 @@ const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *
     if (off) return NULL;
     const Tg2CarArt *found = known_art(k_drive, drive, DRIVE_COUNT, texels, w, h, mirror);
     if (!found) found = known_art(tg2_spin_art, spin, TG2_SPIN_COUNT, texels, w, h, mirror);
-    return found ? found : known_art(tg2_roll_art, roll, TG2_ROLL_COUNT, texels, w, h, mirror);
+    if (!found) found = known_art(tg2_roll_art, roll, TG2_ROLL_COUNT, texels, w, h, mirror);
+    return found ? found : known_art(tg2_jump_art, jump, TG2_JUMP_COUNT, texels, w, h, mirror);
 }
 
 /* The nitro flame at an exhaust: three sizes the game cycles through, drawn for
@@ -409,44 +410,50 @@ const Tg2CarArt *tg2_dust_vector(const unsigned char *texels) {
     return &kept[count++].art;
 }
 
-const Tg2CarArt *tg2_thrown_shadow_vector(const unsigned char *texels) {
-    enum { W = TG2_THROWN_SHADOW_W, H = TG2_THROWN_SHADOW_H, KEPT = 9 };
+const Tg2CarArt *tg2_air_shadow_vector(const unsigned char *texels, int w, int h) {
+    enum { KEPT = 14, MOST_ROWS = 16 };
     static struct { unsigned hash; Tg2CarArt art; } kept[KEPT];
     static int count;
-    unsigned hash = hash_texels(texels, W, H, 0);
-    for (int i = 0; i < count; ++i) if (kept[i].hash == hash) return &kept[i].art;
-    int left[H], right[H];
-    for (int y = 0; y < H; ++y) {
-        left[y] = right[y] = -1;
-        for (int x = 0; x < W; ++x) {
-            unsigned t = texels[y * W + x];
+    unsigned hash = hash_texels(texels, w, h, 0);
+    for (int i = 0; i < count; ++i)
+        if (kept[i].hash == hash && kept[i].art.width == w && kept[i].art.height == h) return &kept[i].art;
+    int left[MOST_ROWS], right[MOST_ROWS], top = -1, rows = 0;
+    if (h > MOST_ROWS || count == KEPT) return NULL;
+    for (int y = 0; y < h; ++y) {
+        int l = -1, r = -1;
+        for (int x = 0; x < w; ++x) {
+            unsigned t = texels[y * w + x];
             if (!t) continue;
-            if (t != 5 || (x && texels[y * W + x - 1])) return NULL;
-            if (left[y] < 0) left[y] = x;
-            right[y] = x + 1;
+            if (t != 5 || (x && texels[y * w + x - 1])) return NULL;
+            if (l < 0) l = x;
+            r = x + 1;
         }
-        if (left[y] < 0) return NULL;
+        if (l < 0) continue;
+        if (top < 0) top = y;
+        if (y != top + rows) return NULL;      /* one shape, no empty row in it */
+        left[rows] = l; right[rows++] = r;
     }
+    if (rows < 3) return NULL;
     /* Outline: down the right ends, back up the left ends, a point a row and
      * one more on the top and the bottom edge. An end that only steps in
      * between its neighbours is the checker, not the shape. */
-    float v[(H + 2) * 4];
-    for (int at = 0; at < H + 2; ++at) {
-        int y = at == 0 ? 0 : at > H ? H - 1 : at - 1, l = left[y], r = right[y];
-        if (y > 0 && y < H - 1) {
+    float v[(MOST_ROWS + 2) * 4];
+    for (int at = 0; at < rows + 2; ++at) {
+        int y = at == 0 ? 0 : at > rows ? rows - 1 : at - 1, l = left[y], r = right[y];
+        if (y > 0 && y < rows - 1) {
             int l2 = left[y - 1] > left[y + 1] ? left[y - 1] : left[y + 1];
             int r2 = right[y - 1] < right[y + 1] ? right[y - 1] : right[y + 1];
             if (l > l2) l = l2;
             if (r < r2) r = r2;
         }
-        v[at * 2] = (float)r; v[(2 * (H + 2) - 1 - at) * 2] = (float)l;
-        v[at * 2 + 1] = v[(2 * (H + 2) - 1 - at) * 2 + 1] = at == 0 ? 0 : at > H ? H : (float)y + 0.5f;
+        int back = 2 * (rows + 2) - 1 - at;
+        v[at * 2] = (float)r; v[back * 2] = (float)l;
+        v[at * 2 + 1] = v[back * 2 + 1] = (float)top + (at == 0 ? 0 : at > rows ? (float)rows : (float)y + 0.5f);
     }
-    if (count == KEPT) return NULL;
-    Art a = {calloc((size_t)W * Q, (size_t)H * Q), W, H, NULL};
+    Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL};
     if (!a.samples) return NULL;
-    tg2_art_poly(&a, SHADOW, v, (H + 2) * 4);
+    tg2_art_poly(&a, SHADOW, v, (rows + 2) * 4);
     kept[count].hash = hash;
-    kept[count].art = (Tg2CarArt){W, H, a.samples};
+    kept[count].art = (Tg2CarArt){w, h, a.samples};
     return &kept[count++].art;
 }

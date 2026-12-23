@@ -74,3 +74,14 @@ void tg2_art_arc(Art *a, int colour, double width, double x, double y, double rx
     }
     tg2_art_line(a, colour, width, v, STEPS * 2);
 }
+void tg2_art_both(Art *a, int colour, const float *v, int values) {
+    float m[MAX_POINTS * 2];
+    if (values > MAX_POINTS * 2) return;
+    for (int i = 0; i < values; ++i) m[i] = i & 1 ? v[i] : (float)a->width - v[i];
+    tg2_art_poly(a, colour, v, values);
+    tg2_art_poly(a, colour, m, values);
+}
+void tg2_art_both_line(Art *a, int colour, double width, const float *v, int values) {
+    float out[MAX_POINTS * 2];
+    tg2_art_both(a, colour, out, tg2_art_stroke(out, width, v, values));
+}
