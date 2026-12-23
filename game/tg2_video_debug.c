@@ -29,6 +29,11 @@ void tg2_video_command(int id, const char *json) {
     n += snprintf(out+n, sizeof out-n, ",\"vector_cars\":%u,\"native_cars\":%u", vector, plain);
     tg2_actors_objects(&vector, &plain);
     n += snprintf(out+n, sizeof out-n, ",\"vector_objects\":%u,\"native_objects\":%u", vector, plain);
+    n += snprintf(out+n, sizeof out-n, ",\"left_native\":{");
+    for (unsigned kind = 0, some = 0; kind < 256 && (size_t)n + 24 < sizeof out; ++kind)
+        if (tg2_actors_left_native(kind))
+            n += snprintf(out+n, sizeof out-n, "%s\"%02X\":%u", some++ ? "," : "", kind, tg2_actors_left_native(kind));
+    n += snprintf(out+n, sizeof out-n, "}");
     unsigned message;
     tg2_actors_messages(&vector, &plain, &message);
     n += snprintf(out+n, sizeof out-n, ",\"vector_messages\":%u,\"native_messages\":%u,\"unknown_message\":\"%08X\"", vector, plain, message);

@@ -244,7 +244,7 @@ static int tabulated(unsigned kind) {
            kind == 0x99 || kind == 0x9A || kind == 0x86 || kind == 0x96 ||
            kind == 0x81 || kind == 0x93 || kind == 0x97 || kind == 0xA1 ||
            kind == 0xA2 || kind == 0xA3 || kind == 0xA4 || kind == 0x87 ||
-           kind == 0x90 || kind == 0x95 || kind == 0xA5 ||
+           kind == 0x82 || kind == 0x90 || kind == 0x95 || kind == 0xA5 ||
            (kind >= 0x8B && kind <= 0x8D) || (kind >= 0x9B && kind <= 0x9F);
 }
 static unsigned car_model(unsigned guest, unsigned *level) {
@@ -276,6 +276,18 @@ static double projection_reference(int car) {
         } else if (first >= 0) break;
     }
     return first < 0 ? 0 : sqrt((double)tg2_mem16(scales + first*2) * tg2_mem16(scales + (last+1)*2));
+}
+/* A tunnel's lamps are authored wider than their distance asks for, by up to
+ * 40% halfway down: the widths of the eleven native sizes over the first one's,
+ * each at the middle of its depth interval, joined by a smooth curve. */
+static double lamp_size(double projected) {
+    static const double at[] = {1, 0.744, 0.570, 0.399, 0.280, 0.204, 0.146, 0.103, 0.072, 0.051, 0.040};
+    static const double wide[] = {1, 0.786, 0.661, 0.554, 0.393, 0.286, 0.196, 0.125, 0.071, 0.054, 0.042};
+    if (projected >= 1 || projected <= at[10]) return projected;
+    int i = 0;
+    while (projected < at[i + 1]) ++i;
+    double t = log(projected / at[i]) / log(at[i + 1] / at[i]);
+    return wide[i] * pow(wide[i + 1] / wide[i], t);
 }
 /* Compound poles (task 38). The mapper is entered once with marker $FFFE
  * and the pole's own record; $B65E dispatches kinds $84/$83/$BD to
@@ -337,6 +349,9 @@ int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
     }
     return 0;
 }
+/* Pieces the guest drew that stay native, by kind, since start. */
+static unsigned left_native[256];
+unsigned tg2_actors_left_native(unsigned kind) { return left_native[kind & 255]; }
 int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     evidence_hook(0xB584);
     unsigned record = g_cpu.A[1] & 0xFFFFFF, kind = tg2_ram16(0x187C) & 255;
@@ -354,9 +369,9 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     int projected = path && pending.record == record && !((pending.d1 ^ g_cpu.D[1]) & 65535);
     if ((!player && !projected) ||
         tg2_ram16(0x189E) || (marker == 0xFFFE && !pole) || marker == 0xFD66 ||
-        kind == 0x82 || (pole_kind(kind) && !pole) ||
+        (pole_kind(kind) && !pole) ||
         kind == 0x8A || kind == 0xF8 || kind == 0xF9 || kind == 0xFC || kind == 0xFD ||
-        !valid_pointer(record)) { ++set->native_objects; return -1; }
+        !valid_pointer(record)) { ++set->native_objects; ++left_native[kind]; return -1; }
     if (set->count == TG2_MAX_ACTORS) { ++set->dropped; return -1; }
     Tg2Actor a = {0};
     a.record = record; a.kind = kind; a.path = path;
@@ -407,12 +422,14 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
     if (y >= limit) y = limit;
     unsigned shift = tg2_ram16(0x242A);
     y -= ldexp((int16_t)tg2_ram16(0x17DC) * a.scale / 65536.0, -(int)(shift & 63));
+    if (kind == 0x82) y -= 1.5 * a.scale / 32;             /* $B508: hung over the road */
     y += (int16_t)tg2_ram16(0x2452) - 128;
     a.y = fmax(a.gy, fmin(a.gy + 255.0/256, y));
     a.clip = (int16_t)tg2_ram16(0x1836) + (int16_t)tg2_ram16(0x2452) - 128;
     a.first_piece = piece_index;
     double reference = projection_reference(a.car);
     a.continuous = reference > 0 ? a.projection / reference : 0;
+    if (kind == 0x82) a.continuous = lamp_size(a.continuous);
     if (player) {
         /* While the opening camera closes in, the player's car is a distant
          * car like any rival. It then rests at depth 0 at its native size,
@@ -1029,6 +1046,7 @@ static void paint_vector(const Tg2ActorCanvas *c, Prepared *p, const Art *m, con
         if (!c->row_ok[row] || y+0.5>=a->clip*c->scale) continue;
         uint32_t pal[16];
         for (int n=0;n<16;++n) pal[n]=genesis_dac_cram_to_argb(c->state[row].cram[base+(n==TG2_CAR_SHADOW?5:n)],0);
+        if (a->kind==0x82 && a->guest_model>=4) pal[11]=pal[12];   /* lamps far away are white */
         double top=((y-ay)/k-m->y0)*TG2_CAR_SAMPLES;
         const unsigned char *rows[TAPS]; int whole=1;
         for (int j=0;j<taps;++j) {
@@ -1109,7 +1127,10 @@ void tg2_actors_paint(const Tg2ActorCanvas *c, int player) {
 #endif
     for (unsigned i=0;i<prepared_count;++i) {
         const Tg2Actor *own=&prepared[i].actor;
-        if ((own->player && prepared[i].vector && own->depth<=0)!=player) continue;
+        /* A tunnel's lamps hang in front of its walls, which are painted
+         * between the two passes. */
+        int late=own->kind==0x82 && !own->car;
+        if ((late || (own->player && prepared[i].vector && own->depth<=0))!=player) continue;
         Prepared *p=&prepared[i]; p->pixels=p->native_blocked=p->pole_blocked=p->pole_overpaint=0;
         const Tg2Actor *a=&p->actor;
 #ifdef GEN_ENABLE_TRACE

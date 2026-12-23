@@ -343,12 +343,19 @@ static void paint_tunnel(const Tg2ActorCanvas *c) {
             double rows = fmin(b->bottom * n, py + 1) - fmax(b->top * n, py);
             if (rows <= 0) continue;
             for (int r = 0; r < b->runs; ++r) {
-                if (!b->label[r]) continue;
+                /* An opening raised by a fraction of a row shows there what its
+                 * own first row does, not the scenery behind the wall. */
+                const uint32_t *open = NULL;
+                if (!b->label[r]) {
+                    if (py >= b->y0 * n || b->y0 >= c->rows) continue;
+                    open = c->pixels + (size_t)b->y0 * n * c->stride;
+                }
                 double x0 = fmax(0, (b->edge[r] + c->origin) * n), x1 = fmin(c->width, (b->edge[r + 1] + c->origin) * n);
                 uint32_t colour = genesis_dac_cram_to_argb(c->state[row].cram[b->label[r]], 0);
                 for (int px = (int)x0; px < x1; ++px) {
                     float a = (float)(rows * (fmin(x1, px + 1) - fmax(x0, px)));
                     weight[px] += a;
+                    if (open) colour = open[px];
                     for (int ch = 0; ch < 3; ++ch) sum[px][ch] += a * ((colour >> (ch * 8)) & 255);
                 }
             }

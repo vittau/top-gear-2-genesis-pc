@@ -121,6 +121,8 @@ typedef struct Tg2ActorCanvas {
 void tg2_actors_paint(const Tg2ActorCanvas *canvas, int player);
 /* The notice or speech bubble, over everything. */
 void tg2_actors_paint_messages(const Tg2ActorCanvas *canvas);
+/* Pieces of `kind` left native since start. */
+unsigned tg2_actors_left_native(unsigned kind);
 /* Pictures since start with a message as vectors, or left native, and the
  * hash of the last one not recognised. */
 void tg2_actors_messages(unsigned *drawn, unsigned *native, unsigned *unknown);
