@@ -204,12 +204,12 @@ static const char *const tg2_internal_scale_labels[] = {
     "1x (off)", "2x", "3x", "4x"};
 static const GameInternalScale tg2_internal_scale = {
     tg2_internal_scales, tg2_internal_scale_labels, 4,
-    "Experimental: redraws the road, cars and roadside scenery at N times the "
-    "internal resolution, using the game's most detailed artwork; objects grow "
-    "smoothly as they approach. HUD, sky and poles keep native detail. "
-    "Applies next launch. 1x (off) restores the stock picture.",
-    "Experimental: road, cars and scenery are redrawn at 2x-4x with smooth "
-    "growth. Applies next launch."};
+    "Experimental: redraws the road, scenery, cars, HUD, weather and tunnels "
+    "at N times the resolution. The skyline, some special pieces and "
+    "two-player races stay native. Applies next launch. 1x (off) restores the "
+    "stock picture.",
+    "Experimental: road, scenery, cars, HUD and weather are redrawn at 2x-4x. "
+    "Applies next launch."};
 
 static void tg2_vblank(void) { recomp_call_addr(0xFF01EAu); }
 static void tg2_hblank(void) { recomp_call_addr(0xFFF9FEu); }

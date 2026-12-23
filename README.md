@@ -43,8 +43,11 @@ macOS (Apple Silicon and Intel).
   opponent cars and roadside objects are drawn from the game's most detailed
   artwork. They grow smoothly as they approach instead of jumping between
   sizes, also in 60 fps races. Lamp posts and telegraph poles are drawn the
-  same way. The HUD and a few special pieces keep their original detail. The
-  default 1× is the original picture.
+  same way. The HUD, the player's car (crashes, jumps, nitro and wheel dust
+  included), the weather and the tunnels are redrawn as sharp vector shapes
+  that follow the original art. The skyline and a few special pieces keep their
+  original detail, and so do two-player races. The default 1× is the original
+  picture.
 
 - **Sky gradients (optional).** *Mods → SKY GRADIENTS* replaces each track's
   flat sky with a soft vertical gradient built from that track's own sky
@@ -131,11 +134,12 @@ The game has 64 races in 16 countries, with night, snow, rain and fog.
 ### Higher internal resolution
 
 *Internal resolution*, an experimental row in the Video menu, redraws the road
-and the scenery from the game's own per-line road data and the opponent cars
-from the game's most detailed artwork at 2×, 3× or 4×; the default 1× is the
-original picture. Both halves below show the same moment at the same integer
-zoom, so every pixel is a real picture pixel: at 4× the road edges and lane
-marks lose their stair steps, and the cars gain detail.
+and the scenery from the game's own per-line road data at 2×, 3× or 4×, and the
+cars, HUD, weather and tunnels as sharp vector shapes; the default 1× is the
+original picture. One setting controls all of it. Both halves below show the
+same moment at the same integer zoom, so every pixel is a real picture pixel:
+at 4× the road edges and lane marks lose their stair steps, and the cars gain
+detail.
 
 <p align="center">
   <a href="docs/images/highres-1x-vs-4x.png"><img src="docs/images/highres-1x-vs-4x.png" width="100%" alt="The same race moment at 1× and at 4× internal resolution, zoomed"></a>
