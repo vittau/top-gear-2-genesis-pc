@@ -4,16 +4,20 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.8.0**, tagged at `ed06fa4` and published on
+The latest public release is **v0.8.1**, tagged at `8b112eb` and published on
+2026-12-23 ([release notes](../release/v0.8.1.md), CI run 51458304265, all
+three platforms green). It added to v0.8.0 the messages, speech bubbles,
+roadside objects, poles and tunnel lamps as vectors at N× (task 49) and the fix
+for the strip of scenery at the top of some tunnel mouths (`865c1c5`). `main`
+has no unreleased code.
+
+v0.8.0 was tagged at `ed06fa4` and published on
 2026-12-23 ([release notes](../release/v0.8.0.md), CI run 51379456075, all
 three platforms green; the macOS job only got a runner on its eighth attempt).
 It added to v0.7.1 the vector drawings at 2×/3×/4×: HUD, weather and tunnels
 (task 46), cars and nitro (task 47), crash poses, jumps and wheel dust
 (task 48). Known cosmetic flaw, only above 1×: a thin strip of scenery can show
-at the top of some tunnel mouths; fixed after the tag in `865c1c5`.
-
-**On `main`, not released:** task 49 (messages, speech bubbles, roadside
-objects, poles and tunnel lamps) and that tunnel fix.
+at the top of some tunnel mouths; fixed in v0.8.1.
 
 v0.7.1 was tagged at `339233e` and published on
 2026-12-09 ([release notes](../release/v0.7.1.md), CI run 48208010480, all
@@ -72,8 +76,7 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 ## Open work
 
 - **Messages, speech bubbles, roadside objects and poles at N× — task 49:
-  done**, owner-accepted 2026-12-23, on `main`, not part of v0.8.0; it needs the
-  owner's request to be released. Details:
+  done**, owner-accepted 2026-12-23, shipped in v0.8.1. Details:
   [task 49](tasks/49-highres-objects-messages.md). The stage backgrounds are
   still native; the owner put them off as a much larger job.
 - **Crash poses and wheel dust at N× — task 48: done**, owner-accepted

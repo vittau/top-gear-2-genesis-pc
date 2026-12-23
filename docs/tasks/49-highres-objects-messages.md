@@ -1,7 +1,7 @@
 # Task 49: messages, speech bubbles, roadside objects and poles at high resolution
 
 **Status: owner-accepted on 2026-12-23** ("Ficou bom"), after playing it at 4×,
-16:9, 60 fps. Not part of v0.8.0.
+16:9, 60 fps. Shipped in v0.8.1.
 
 ## Owner request
 
