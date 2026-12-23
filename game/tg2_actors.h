@@ -120,9 +120,10 @@ typedef struct Tg2ActorCanvas {
 void tg2_actors_paint(const Tg2ActorCanvas *canvas, int player);
 /* Cars of the last paint drawn as vectors, and visible sprite cars left as pixels. */
 void tg2_actors_cars(unsigned *vector, unsigned *native);
-/* Totals since start: frames of the crash spin, dust drawn, dust left native,
+/* Totals since start: frames of a crash (spin or rollover) and of the rollover
+ * alone, dust and thrown-car shadows drawn, the same left native,
  * frames whose plane-A car is no known drawing. */
-void tg2_actors_crash(unsigned *spin, unsigned *dust, unsigned *native_dust, unsigned *unknown);
+void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown);
 /* JSON array of the prepared actors and the last paint's results. */
 int tg2_actors_json(char *out, int capacity);
 int tg2_actors_stats_json(char *out, int capacity);

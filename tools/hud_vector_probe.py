@@ -10,8 +10,8 @@ empty. One runtime at a time; a race takes a few seconds.
 
 With --crash the car then keeps leaving the road at speed, and the race also
 needs wheel dust, none of it native, the player's car never in an unknown
-drawing and (unless it rains or snows, when the
-game has no spin) a crash spin drawn as vectors.
+drawing and (unless it rains or snows, when the game has neither) a crash spin
+or rollover drawn as vectors.
 
   python3 tools/hud_vector_probe.py --races 0-15 --out build/hud-vector
   python3 tools/hud_vector_probe.py --races 0,20 --crash --out build/hud-crash
@@ -67,9 +67,9 @@ def check(index: int, a) -> dict:
     finally:
         r.stop()
     manifests = manifest_counts(out)
-    crash = {k: seen.get(k) for k in ('spin_frames', 'wheel_dust', 'native_dust', 'unknown_car')} if a.crash else {}
+    crash = {k: seen.get(k) for k in ('crash_frames', 'roll_frames', 'wheel_dust', 'native_dust', 'unknown_car')} if a.crash else {}
     crashed = not a.crash or bool(crash['wheel_dust'] and not crash['native_dust'] and not crash['unknown_car']
-                                  and (crash['spin_frames'] or seen.get('weather_particles')))
+                                  and (crash['crash_frames'] or seen.get('weather_particles')))
     return dict(race=index, frames=frames, native_pieces=worst, fewest_vector_cars=fewest, native_cars=plain, weather=seen.get('weather_particles'),
                 tunnels=seen.get('tunnel_pictures'), manifests=manifests, **crash,
                 ok=crashed and frames > 0 and worst == 0 and fewest > 0 and plain == 0 and not any(manifests.values()))

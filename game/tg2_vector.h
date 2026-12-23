@@ -27,3 +27,6 @@ void tg2_art_arc(Art *a, int colour, double width, double x, double y, double rx
 enum { TG2_SPIN_COUNT = 8 };
 typedef struct { int width, height; unsigned hash; void (*draw)(Art *a); } Tg2KnownArt;
 extern const Tg2KnownArt tg2_spin_art[TG2_SPIN_COUNT];
+/* The rollover (tg2_roll.c). */
+enum { TG2_ROLL_COUNT = 9 };
+extern const Tg2KnownArt tg2_roll_art[TG2_ROLL_COUNT];
