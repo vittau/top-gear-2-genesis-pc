@@ -6,6 +6,7 @@
  * units, bottom layer first, in the game's own colour indices. Smaller cars
  * are these drawings scaled down. */
 #include "tg2_cars.h"
+#include "tg2_hud.h"
 #include "tg2_vector.h"
 
 #include <math.h>
@@ -278,6 +279,11 @@ static const Tg2KnownArt k_drive[DRIVE_COUNT] = {
     {52, HEIGHT, 0x9020703Fu, draw_straight},
 };
 
+unsigned tg2_art_hash(const unsigned char *t, int w, int h) {
+    unsigned hash = 2166136261u;
+    for (int i = 0; i < w * h; ++i) hash = (hash ^ (t[i] & 15u)) * 16777619u;
+    return hash;
+}
 static unsigned hash_texels(const unsigned char *t, int w, int h, int mirror) {
     unsigned hash = 2166136261u;
     for (int y = 0; y < h; ++y)
@@ -473,6 +479,41 @@ static int objects_on(void) {
 const Tg2CarArt *tg2_object_vector(const unsigned char *texels, int w, int h, int *mirror) {
     static Tg2CarArt art[TG2_OBJECT_COUNT];
     return objects_on() ? known_art(tg2_object_art, art, TG2_OBJECT_COUNT, texels, w, h, mirror) : NULL;
+}
+/* One drawing at a time: the name does not change during a race. */
+static const Tg2CarArt *name_vector(const unsigned char *texels, int w, int h, int left) {
+    enum { CELLS = 12 };
+    static char shown[CELLS + 1];
+    static Tg2CarArt art;
+    char name[CELLS + 1];
+    int count = 0;
+    if (h != 8 || left % 8 || w > CELLS * 8) return NULL;
+    for (int x = 0; x < w; x += 8) {
+        unsigned char cell[64] = {0};
+        int ink = 0;
+        for (int i = 0; i < 64; ++i) {
+            if (x + i % 8 < w) cell[i] = texels[i / 8 * w + x + i % 8];
+            ink |= cell[i];
+        }
+        name[count] = ink ? tg2_name_letter(tg2_art_hash(cell, 8, 8)) : ' ';
+        if (!name[count++]) return NULL;
+    }
+    name[count] = 0;
+    if (art.samples && art.width == w && !strcmp(name, shown)) return &art;
+    Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL, NULL};
+    if (!a.samples) return NULL;
+    tg2_name_draw(&a, name);
+    free((void *)art.samples);
+    art = (Tg2CarArt){w, h, a.samples};
+    strcpy(shown, name);
+    return &art;
+}
+const Tg2CarArt *tg2_message_vector(const unsigned char *texels, int w, int h, int left) {
+    static Tg2CarArt art[TG2_MESSAGE_COUNT];
+    int mirror;
+    if (!tg2_hud_active()) return NULL;
+    const Tg2CarArt *found = known_art(tg2_message_art, art, TG2_MESSAGE_COUNT, texels, w, h, &mirror);
+    return found && !mirror ? found : name_vector(texels, w, h, left);
 }
 const Tg2CarArt *tg2_shaft_vector(const unsigned char *texels, int w, int h) {
     enum { KEPT = 8, WIDEST = 16 };

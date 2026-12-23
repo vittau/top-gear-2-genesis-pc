@@ -48,3 +48,9 @@ void tg2_art_leaves(Art *a, double length, double width, int style, int rows);
 void tg2_art_stone(Art *a);
 enum { TG2_OBJECT_COUNT = 35 };
 extern const Tg2KnownArt tg2_object_art[TG2_OBJECT_COUNT];
+/* On-screen messages (tg2_message.c). */
+enum { TG2_MESSAGE_COUNT = 32 };
+extern const Tg2KnownArt tg2_message_art[TG2_MESSAGE_COUNT];
+/* The player's name: the letter an 8x8 cell shows (0 = unknown), and its drawing. */
+char tg2_name_letter(unsigned hash);
+void tg2_name_draw(Art *a, const char *name);

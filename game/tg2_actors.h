@@ -85,7 +85,7 @@ void tg2_actors_strip_plane_car(const struct GVDP *v, int line, int nw, struct G
  * Returns 1 when its pixels in SAT entry `link` (all but colour 5) are drawn as
  * a vector over the player's vector car, and so must leave the native row; 2
  * for the dust of a wheel, the shadow of a car in the air and the sprites of the
- * jumping car, whose pixels leave whatever their colour. */
+ * jumping car and of an on-screen message, whose pixels leave whatever their colour. */
 int tg2_actors_flame(int link);
 int tg2_actors_tread_sprite(unsigned attr, unsigned size, int line);
 /* Whether actor `index` of the prepared set will be painted (its native
@@ -119,6 +119,11 @@ typedef struct Tg2ActorCanvas {
 /* Paint the prepared actors far to near into the finished N x picture:
  * everything but the player's resting vector car, then (player = 1) that car. */
 void tg2_actors_paint(const Tg2ActorCanvas *canvas, int player);
+/* The notice or speech bubble, over everything. */
+void tg2_actors_paint_messages(const Tg2ActorCanvas *canvas);
+/* Pictures since start with a message as vectors, or left native, and the
+ * hash of the last one not recognised. */
+void tg2_actors_messages(unsigned *drawn, unsigned *native, unsigned *unknown);
 /* Cars of the last paint drawn as vectors, and visible sprite cars left as pixels. */
 void tg2_actors_cars(unsigned *vector, unsigned *native);
 /* Roadside objects drawn since start: as vectors, and as scaled pixels. */

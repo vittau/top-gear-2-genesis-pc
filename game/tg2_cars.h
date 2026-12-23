@@ -14,6 +14,8 @@ typedef struct Tg2CarArt {
     const unsigned char *samples;
 } Tg2CarArt;
 
+/* How a native drawing is recognised: FNV-1a of its colours. */
+unsigned tg2_art_hash(const unsigned char *texels, int w, int h);
 /* The vector drawing for a native car model given as w*h texels (low nibble =
  * colour), or NULL when it is not one of the known drawings (three while
  * driving, eight in the crash spin, nine in the rollover, five
@@ -32,6 +34,10 @@ const Tg2CarArt *tg2_air_shadow_vector(const unsigned char *texels, int w, int h
 /* The same for signs, barrels, plants and pole heads (tg2_objects.c).
  * TG2_OBJECT_VECTOR=0 disables. */
 const Tg2CarArt *tg2_object_vector(const unsigned char *texels, int w, int h, int *mirror);
+/* The same for on-screen messages and speech bubbles (tg2_message.c), whose
+ * texels are the message cropped to its pixels, `left` columns into its
+ * sprites. TG2_HUD_VECTOR=0 disables. */
+const Tg2CarArt *tg2_message_vector(const unsigned char *texels, int w, int h, int left);
 /* The shaft of a pole: straight bands from top to bottom, whatever its height.
  * The drawing has height 0: one row of samples for all rows. */
 const Tg2CarArt *tg2_shaft_vector(const unsigned char *texels, int w, int h);

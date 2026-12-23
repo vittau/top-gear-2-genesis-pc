@@ -1124,6 +1124,7 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
     tg2_effects_paint(&actors);
     tg2_actors_paint(&actors, 1);
     tg2_hud_paint(&actors);
+    tg2_actors_paint_messages(&actors);
 #ifdef GEN_ENABLE_TRACE
     nx_audit_write(frame, scale, w1, native_w);
 #endif
