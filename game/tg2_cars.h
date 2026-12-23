@@ -15,11 +15,15 @@ typedef struct Tg2CarArt {
 } Tg2CarArt;
 
 /* The vector drawing for a native car model given as w*h texels (low nibble =
- * colour), or NULL when it is not one of the three known drawings. *mirror is
- * set when the model is the mirrored drawing. TG2_CAR_VECTOR=0 disables. */
+ * colour), or NULL when it is not one of the known drawings (three while
+ * driving, eight in the crash spin). *mirror is set when the model is the mirrored drawing. TG2_CAR_VECTOR=0 disables. */
 const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *mirror);
 /* The same for one nitro flame (colours 11 and 12 only, cropped to its pixels). */
 const Tg2CarArt *tg2_flame_vector(const unsigned char *texels, int w, int h, int *mirror);
+/* The same for what a wheel throws up: smoke, clods or sparks, as the whole
+ * 16x16 sprite, unmirrored. */
+enum { TG2_DUST_SIZE = 16 };
+const Tg2CarArt *tg2_dust_vector(const unsigned char *texels);
 
 #ifdef __cplusplus
 }

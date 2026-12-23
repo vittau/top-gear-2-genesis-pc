@@ -6,54 +6,20 @@
  * units, bottom layer first, in the game's own colour indices. Smaller cars
  * are these drawings scaled down. */
 #include "tg2_cars.h"
+#include "tg2_vector.h"
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { Q = TG2_CAR_SAMPLES, HEIGHT = 31, STRAIGHT_W = 52, MAX_POINTS = 48 };
-enum { SHADOW = TG2_CAR_SHADOW };
+enum { HEIGHT = 31, STRAIGHT_W = 52 };
 enum { LEFT_SIDE = 1, RIGHT_SIDE = 2, BOTH_SIDES = 3 };
-
-/* `map` places parts given in the straight car's coordinates (x from, x to;
- * piecewise linear, ends with from < 0). NULL = unchanged. */
-typedef struct { float from, to; } Map;
-typedef struct { unsigned char *samples; int width, height; const Map *map; } Art;
 
 static double place(const Art *a, double x) {
     const Map *m = a->map;
     if (!m) return x;
     while (m[2].from >= 0 && x > m[1].from) ++m;
     return m[0].to + (m[1].to - m[0].to) * (x - m[0].from) / (m[1].from - m[0].from);
-}
-/* Even-odd fill of the sample centres inside a polygon. */
-static void fill(Art *a, int colour, const double (*p)[2], int count) {
-    int w = a->width * Q;
-    for (int y = 0; y < a->height * Q; ++y) {
-        double cross[MAX_POINTS], yc = (y + 0.5) / Q;
-        int n = 0;
-        for (int i = 0; i < count; ++i) {
-            const double *s = p[i], *e = p[(i + 1) % count];
-            if ((s[1] <= yc) == (e[1] <= yc)) continue;
-            double x = s[0] + (e[0] - s[0]) * (yc - s[1]) / (e[1] - s[1]);
-            int k = n++;
-            while (k && cross[k - 1] > x) { cross[k] = cross[k - 1]; --k; }
-            cross[k] = x;
-        }
-        for (int i = 0; i + 1 < n; i += 2) {
-            int x0 = (int)ceil(cross[i] * Q - 0.5), x1 = (int)ceil(cross[i + 1] * Q - 0.5);
-            if (x0 < 0) x0 = 0;
-            if (x1 > w) x1 = w;
-            if (x1 > x0) memset(a->samples + (size_t)y * w + x0, colour, (size_t)(x1 - x0));
-        }
-    }
-}
-static void poly(Art *a, int colour, const float *v, int values) {
-    double p[MAX_POINTS][2];
-    int n = values / 2;
-    if (n > MAX_POINTS) return;
-    for (int i = 0; i < n; ++i) { p[i][0] = v[i * 2]; p[i][1] = v[i * 2 + 1]; }
-    fill(a, colour, p, n);
 }
 /* A part of the straight car, on its left side, mirrored on the right, or both. */
 static void part(Art *a, int side, int colour, const float *v, int values) {
@@ -66,36 +32,12 @@ static void part(Art *a, int side, int colour, const float *v, int values) {
             p[i][0] = place(a, s == LEFT_SIDE ? v[i * 2] : STRAIGHT_W - v[i * 2]);
             p[i][1] = v[i * 2 + 1];
         }
-        fill(a, colour, p, n);
+        tg2_art_fill(a, colour, p, n);
     }
-}
-/* Outline of a mitred line; returns the number of values. */
-static int stroke(float *out, double width, const float *v, int values) {
-    int n = values / 2;
-    if (n < 2 || n > MAX_POINTS / 2) return 0;
-    for (int i = 0; i < n; ++i) {
-        double nx[2], ny[2];
-        for (int k = 0; k < 2; ++k) {
-            int s = i - 1 + k;
-            s = s < 0 ? 0 : s > n - 2 ? n - 2 : s;
-            double dx = v[s * 2 + 2] - v[s * 2], dy = v[s * 2 + 3] - v[s * 2 + 1], len = hypot(dx, dy);
-            nx[k] = -dy / len; ny[k] = dx / len;
-        }
-        double k = width / 2 / (1 + nx[0] * nx[1] + ny[0] * ny[1]);
-        double ox = (nx[0] + nx[1]) * k, oy = (ny[0] + ny[1]) * k;
-        float *l = out + i * 2, *r = out + (2 * n - 1 - i) * 2;
-        l[0] = (float)(v[i * 2] + ox); l[1] = (float)(v[i * 2 + 1] + oy);
-        r[0] = (float)(v[i * 2] - ox); r[1] = (float)(v[i * 2 + 1] - oy);
-    }
-    return n * 4;
-}
-static void line(Art *a, int colour, double width, const float *v, int values) {
-    float out[MAX_POINTS * 2];
-    poly(a, colour, out, stroke(out, width, v, values));
 }
 static void part_line(Art *a, int side, int colour, double width, const float *v, int values) {
     float out[MAX_POINTS * 2];
-    part(a, side, colour, out, stroke(out, width, v, values));
+    part(a, side, colour, out, tg2_art_stroke(out, width, v, values));
 }
 /* A round exhaust: a true circle on every drawing, with a black hole. */
 static void ring(Art *a, int side, int colour, double x, double y, double radius, double hole) {
@@ -107,14 +49,11 @@ static void ring(Art *a, int side, int colour, double x, double y, double radius
                 p[k][0] = cx + (layer ? hole : radius) * cos(k * 0.19634954);
                 p[k][1] = y + (layer ? hole : radius) * sin(k * 0.19634954);
             }
-            fill(a, layer ? 5 : colour, (const double (*)[2])p, 32);
+            tg2_art_fill(a, layer ? 5 : colour, (const double (*)[2])p, 32);
         }
     }
 }
-#define VALUES(...) (const float[]){__VA_ARGS__}, (int)(sizeof((const float[]){__VA_ARGS__}) / sizeof(float))
-#define P(colour, ...) poly(a, colour, VALUES(__VA_ARGS__))
 #define F(side, colour, ...) part(a, side, colour, VALUES(__VA_ARGS__))
-#define LINE(colour, width, ...) line(a, colour, width, VALUES(__VA_ARGS__))
 #define FLINE(side, colour, width, ...) part_line(a, side, colour, width, VALUES(__VA_ARGS__))
 
 /* Colours: 1 dark, 2 middle and 3 light bodywork, 5 black, 7 lamps, 12 number
@@ -331,11 +270,12 @@ static void draw_turn(Art *a) {
     LINE(1, 1, 18.5f,19, 19.4f,21.8f, 22.4f,24.4f, 24.6f,27.2f);
 }
 
-/* The native drawings these replace: width and FNV-1a of their colours. */
-static const struct { int width; unsigned hash; void (*draw)(Art *a); } k_known[3] = {
-    {64, 0x72976D67u, draw_turn},
-    {57, 0x942D6739u, draw_half_turn},
-    {52, 0x9020703Fu, draw_straight},
+/* The native drawings these replace: size and FNV-1a of their colours. */
+enum { DRIVE_COUNT = 3 };
+static const Tg2KnownArt k_drive[DRIVE_COUNT] = {
+    {64, HEIGHT, 0x72976D67u, draw_turn},
+    {57, HEIGHT, 0x942D6739u, draw_half_turn},
+    {52, HEIGHT, 0x9020703Fu, draw_straight},
 };
 
 static unsigned hash_texels(const unsigned char *t, int w, int h, int mirror) {
@@ -344,28 +284,34 @@ static unsigned hash_texels(const unsigned char *t, int w, int h, int mirror) {
         for (int x = 0; x < w; ++x) hash = (hash ^ (t[y * w + (mirror ? w - 1 - x : x)] & 15u)) * 16777619u;
     return hash;
 }
+/* The drawing a texture is, or NULL; `art` keeps the finished drawings. */
+static const Tg2CarArt *known_art(const Tg2KnownArt *known, Tg2CarArt *art, int count,
+                                  const unsigned char *texels, int w, int h, int *mirror) {
+    for (int i = 0; i < count; ++i) {
+        if (w != known[i].width || h != known[i].height) continue;
+        if (hash_texels(texels, w, h, 0) == known[i].hash) *mirror = 0;
+        else if (hash_texels(texels, w, h, 1) == known[i].hash) *mirror = 1;
+        else continue;
+        if (!art[i].samples) {
+            Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL};
+            if (!a.samples) return NULL;
+            known[i].draw(&a);
+            art[i] = (Tg2CarArt){w, h, a.samples};
+        }
+        return &art[i];
+    }
+    return NULL;
+}
 const Tg2CarArt *tg2_car_vector(const unsigned char *texels, int w, int h, int *mirror) {
-    static Tg2CarArt art[3];
+    static Tg2CarArt drive[DRIVE_COUNT], spin[TG2_SPIN_COUNT];
     static int off = -1;
     if (off < 0) {
         const char *env = getenv("TG2_CAR_VECTOR");
         off = env && env[0] == '0';
     }
-    if (off || h != HEIGHT) return NULL;
-    for (int i = 0; i < 3; ++i) {
-        if (w != k_known[i].width) continue;
-        if (hash_texels(texels, w, h, 0) == k_known[i].hash) *mirror = 0;
-        else if (hash_texels(texels, w, h, 1) == k_known[i].hash) *mirror = 1;
-        else return NULL;
-        if (!art[i].samples) {
-            Art a = {calloc((size_t)w * Q, (size_t)HEIGHT * Q), w, HEIGHT, NULL};
-            if (!a.samples) return NULL;
-            k_known[i].draw(&a);
-            art[i] = (Tg2CarArt){w, HEIGHT, a.samples};
-        }
-        return &art[i];
-    }
-    return NULL;
+    if (off) return NULL;
+    const Tg2CarArt *found = known_art(k_drive, drive, DRIVE_COUNT, texels, w, h, mirror);
+    return found ? found : known_art(tg2_spin_art, spin, TG2_SPIN_COUNT, texels, w, h, mirror);
 }
 
 /* The nitro flame at an exhaust: three sizes the game cycles through, drawn for
@@ -407,11 +353,57 @@ const Tg2CarArt *tg2_flame_vector(const unsigned char *texels, int w, int h, int
         if (!art[i].samples) {
             Art a = {calloc((size_t)w * Q, (size_t)h * Q), w, h, NULL};
             if (!a.samples) return NULL;
-            poly(&a, FLAME_OUTLINE, k_flame[i].outline, k_flame[i].outlines);
-            poly(&a, FLAME_FIRE, k_flame[i].fire, k_flame[i].fires);
+            tg2_art_poly(&a, FLAME_OUTLINE, k_flame[i].outline, k_flame[i].outlines);
+            tg2_art_poly(&a, FLAME_FIRE, k_flame[i].fire, k_flame[i].fires);
             art[i] = (Tg2CarArt){w, h, a.samples};
         }
         return &art[i];
     }
     return NULL;
+}
+
+/* Smoke from a wheel: three puffs of round billows, grey at the edge. */
+static const struct { unsigned hash; int count; float at[9][3]; } k_smoke[3] = {
+    {0xAFD86E55u, 6, {{5.6f,14.1f,1.7f}, {7.4f,13.7f,2.1f}, {9.6f,14,1.9f}, {11.5f,14.6f,1.5f}, {13.2f,15.1f,1}, {14.6f,15.4f,0.7f}}},
+    {0xEDA728D3u, 6, {{6,12.3f,2.3f}, {8.2f,11.5f,2.6f}, {10.5f,12.8f,2.2f}, {12.3f,13.9f,1.8f}, {13.9f,14.8f,1.3f}, {15.1f,15.3f,0.8f}}},
+    {0x14E8EE7Du, 9, {{5.6f,8,2.8f}, {4.8f,10,2.7f}, {12.4f,9,2.8f}, {13.4f,10,2.4f}, {9,9.4f,3.2f}, {6.2f,12,2},
+                      {9.4f,13,2.9f}, {12.4f,14.2f,2}, {14.4f,14.9f,1.3f}}},
+};
+const Tg2CarArt *tg2_dust_vector(const unsigned char *texels) {
+    enum { N = TG2_DUST_SIZE, KEPT = 12, GREY = 14, WHITE = 12, SPARK = 11, BLACK = 5 };
+    static struct { unsigned hash; Tg2CarArt art; } kept[KEPT];
+    static int count;
+    unsigned hash = hash_texels(texels, N, N, 0), colours = 0;
+    for (int i = 0; i < count; ++i) if (kept[i].hash == hash) return &kept[i].art;
+    for (int i = 0; i < N * N; ++i) if (texels[i]) colours |= 1u << texels[i];
+    int smoke = -1;
+    for (int i = 0; i < 3; ++i) if (k_smoke[i].hash == hash) smoke = i;
+    int specks = colours == 1u << BLACK || colours == 1u << WHITE || colours == 1u << SPARK;
+    if ((smoke < 0 && !specks) || count == KEPT) return NULL;
+    Art a = {calloc((size_t)N * Q, (size_t)N * Q), N, N, NULL};
+    if (!a.samples) return NULL;
+    for (int layer = 0; layer < 2 && smoke >= 0; ++layer)
+        for (int i = 0; i < k_smoke[smoke].count; ++i) {
+            const float *c = k_smoke[smoke].at[i];
+            double r = c[2] - (layer ? 0.55 : 0);
+            tg2_art_ellipse(&a, layer ? WHITE : GREY, c[0] + (layer ? 0.15 : 0), c[1] - (layer ? 0.2 : 0), r, r);
+        }
+    if (smoke == 2) {
+        tg2_art_arc(&a, GREY, 0.5, 6.2, 8.4, 1.7, 1.7, 10, 120);
+        tg2_art_arc(&a, GREY, 0.5, 11.6, 9.4, 1.8, 1.8, 60, 170);
+        tg2_art_arc(&a, GREY, 0.5, 8.6, 12.4, 1.8, 1.8, 20, 120);
+    }
+    for (int i = 0; i < N * N && smoke < 0; ++i) {
+        double x = i % N + 0.5, y = i / N + 0.5, r = 0.48 + 0.08 * ((i % N * 5 + i / N * 3) % 3);
+        if (!texels[i]) continue;
+        if (texels[i] == SPARK) {
+            const float star[] = {(float)x,(float)y-0.9f, (float)x+0.25f,(float)y-0.25f, (float)x+0.9f,(float)y,
+                (float)x+0.25f,(float)y+0.25f, (float)x,(float)y+0.9f, (float)x-0.25f,(float)y+0.25f,
+                (float)x-0.9f,(float)y, (float)x-0.25f,(float)y-0.25f};
+            tg2_art_poly(&a, SPARK, star, 16);
+        } else tg2_art_ellipse(&a, texels[i], x, y, r, r);
+    }
+    kept[count].hash = hash;
+    kept[count].art = (Tg2CarArt){N, N, a.samples};
+    return &kept[count++].art;
 }

@@ -198,7 +198,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                 if(x<0||x>=nw)continue;
                 unsigned c=sprite_texel(v,attr,sz,dx,line-y);
                 if(!c)continue;
-                int removed=actor || (flame && c!=5);
+                int removed=actor || flame==2 || (flame && c!=5);
                 c|=(attr>>9)&48;
                 if(!all[x]){all[x]=c;all_hi[x]=!!(attr&0x8000);owner[x]=removed;}
                 if(!removed && !kept[x]) {

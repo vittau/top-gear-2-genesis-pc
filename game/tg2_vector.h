@@ -1,0 +1,29 @@
+/* tg2_vector.h — flat polygons for the cars redrawn at N x (docs/HIGHRES.md §17). */
+#pragma once
+
+#include "tg2_cars.h"
+
+enum { Q = TG2_CAR_SAMPLES, SHADOW = TG2_CAR_SHADOW, MAX_POINTS = 48 };
+
+/* `map` places parts given in the straight car's coordinates (x from, x to;
+ * piecewise linear, ends with from < 0). NULL = unchanged. */
+typedef struct { float from, to; } Map;
+typedef struct { unsigned char *samples; int width, height; const Map *map; } Art;
+
+/* All in native pixel units; colour 0 cuts a hole. */
+void tg2_art_fill(Art *a, int colour, const double (*p)[2], int count);
+void tg2_art_poly(Art *a, int colour, const float *v, int values);
+int tg2_art_stroke(float *out, double width, const float *v, int values);
+void tg2_art_line(Art *a, int colour, double width, const float *v, int values);
+void tg2_art_ellipse(Art *a, int colour, double x, double y, double rx, double ry);
+/* Part of an ellipse as a line, angles in degrees clockwise from the right. */
+void tg2_art_arc(Art *a, int colour, double width, double x, double y, double rx, double ry, double from, double to);
+
+#define VALUES(...) (const float[]){__VA_ARGS__}, (int)(sizeof((const float[]){__VA_ARGS__}) / sizeof(float))
+#define P(colour, ...) tg2_art_poly(a, colour, VALUES(__VA_ARGS__))
+#define LINE(colour, width, ...) tg2_art_line(a, colour, width, VALUES(__VA_ARGS__))
+
+/* The crash spin (tg2_spin.c): eight drawings from the rear quarter to the front. */
+enum { TG2_SPIN_COUNT = 8 };
+typedef struct { int width, height; unsigned hash; void (*draw)(Art *a); } Tg2KnownArt;
+extern const Tg2KnownArt tg2_spin_art[TG2_SPIN_COUNT];
