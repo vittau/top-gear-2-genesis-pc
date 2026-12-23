@@ -18,7 +18,7 @@ Rules that apply to every item:
 
 1. **High-resolution S5: HUD, effects and tunnels** at 2×/3×/4×
    ([task 46](tasks/46-highres-s5.md)). Done as vectors and
-   owner-accepted (2026-12-22); on `main`, not released.
+   owner-accepted (2026-12-22); shipped in v0.8.0.
 2. Everything else has no set order. **NTSC and scanlines**
    ([task 28](tasks/28-ntsc-scanlines.md)) stay paused by the owner, with the
    Blargg LGPL question open.

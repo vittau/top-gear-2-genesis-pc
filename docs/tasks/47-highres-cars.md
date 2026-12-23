@@ -1,7 +1,7 @@
 # Task 47: high-resolution cars
 
-**Status: done, accepted by the owner on 2026-12-22 and merged to `main`; not
-released** (owner request, 2026-12-22). This lifts task 46's rule that cars stay as they
+**Status: done, accepted by the owner on 2026-12-22; shipped in
+v0.8.0** (owner request, 2026-12-22). This lifts task 46's rule that cars stay as they
 are.
 
 ## Owner rules

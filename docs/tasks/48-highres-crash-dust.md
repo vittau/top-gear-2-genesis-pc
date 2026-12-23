@@ -1,7 +1,7 @@
 # Task 48: crash poses and wheel dust at high resolution
 
-**Status: done.** The owner played it and accepted it on 2026-12-23; merged to
-`main`. Not released: no release until the owner says so.
+**Status: done.** The owner played it and accepted it on 2026-12-23;
+shipped in v0.8.0.
 
 ## Owner rules
 

@@ -1,7 +1,7 @@
-# Project status (2026-12-22)
+# Project status (2026-12-23)
 
-The latest public release is **v0.7.1** (2026-12-09); `main` has no unreleased
-code. [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
+The latest public release is **v0.8.0** (2026-12-23); `main` also has task 49
+(messages, roadside objects and poles at N×), not released. [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
 open work; older checkpoints are in
 [the archived log](history/continuation-log-2026-11.md).
 
@@ -26,7 +26,7 @@ Where to look:
 | Native 4:3 baseline | Boot → menus → full 4-lap race → results/shop/next race; 2P split-screen; 33.7-min soak, plus a 43.7-min soak with all options on (16:9 + Edges + 60 fps + Hide overscan, 13 races, SP stable). 0 dispatch misses. | `BRINGUP.md`, `VALIDATION.md` |
 | All 64 races | Password codec reversed (`PASSWORDS.md`, `tools/tg2_password.py`). All 16 countries raced for 62 s in Off and 16:9+Edges, 0 manifest entries; rain, night, fog and snow covered. Task 25 drove the last 19 races (index selected from the ROM table on the setup screen) to the finish: 64/64. Nitro = C button. | `VALIDATION.md` |
 | Widescreen | Adaptive / 16:9 / 21:9 race renderer: road, background, sprites in the margins. HUD Centered or Edges. Off is byte-identical to stock. | `WIDESCREEN.md` |
-| High resolution (experimental) | Road, background, detailed actors with continuous growth, and compound poles at 2×/3×/4×; default 1×, restart required. Cars and the nitro flame drawn as vectors (task 47); crash poses, jumps and wheel dust too (task 48). HUD, weather and tunnels drawn as vectors (S5, owner-accepted 2026-12-22, on `main` but not released). Messages, speech bubbles, roadside objects, poles and tunnel lamps too (task 49, owner-accepted 2026-12-23). The stage backgrounds keep native detail. | `HIGHRES.md` §§13–18, `tasks/38-highres-poles.md` |
+| High resolution (experimental) | Road, background, detailed actors with continuous growth, and compound poles at 2×/3×/4×; default 1×, restart required. Cars and the nitro flame drawn as vectors (task 47); crash poses, jumps and wheel dust too (task 48). HUD, weather and tunnels drawn as vectors (S5, task 46). Tasks 46–48 shipped in v0.8.0. Messages, speech bubbles, roadside objects, poles and tunnel lamps too (task 49, owner-accepted 2026-12-23, on `main` but not released). The stage backgrounds keep native detail. | `HIGHRES.md` §§13–18, `tasks/38-highres-poles.md` |
 | Sky gradients | MODS → SKY GRADIENTS, default OFF; owner-accepted 2026-11-16. | `tasks/42-gradient-skies.md` |
 | Widescreen fixes from playtests | Black bands on downhills, the top-window line, tunnel margins (now follow the walls), and the motion-only flicker in 60 fps synthesized frames. Full-presented-frame margin audit: 1019 → 0. | `WIDESCREEN.md` |
 | Hide overscan | Default On: crops the 8 top and 16 bottom empty race lines (the top band's stock red marks go with them), so the picture fills the window. Menus, results and split-screen keep their full height. | `WIDESCREEN.md` |
@@ -66,7 +66,7 @@ submodule pin is upstream `dd520f1`.
 
 ## For playtests
 
-Stable release: v0.7.1. Dev build: `build-main/TG2Recomp ~/roms/genesis/tg2.bin`.
+Stable release: v0.8.0. Dev build: `build-main/TG2Recomp ~/roms/genesis/tg2.bin`.
 
 ## History: the road to v0.1.0
 

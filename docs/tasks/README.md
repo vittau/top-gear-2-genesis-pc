@@ -53,7 +53,7 @@ the machine-resource rules, and never trigger CI.
 | [43](43-cheats-page.md) | CHEATS page in the in-game menu (country, race, difficulty, money, parts, paints) | Implemented; loader-exact writes, codec and race selection verified end to end (`tools/cheats_probe.py`). Arms from the menus or mid-race; installed at the next race load. |
 | [44](44-frankfurt-highres.md) | Frankfurt (Germany 3) falls back to a native road at N× | Fixed on `main`: Frankfurt's atlas uses verge 14 / asphalt 13 / lane 12; the road set now follows each row's exterior nibble. N× road audit passes on Frankfurt, Cologne, Bordeaux. Owner played and accepted it on 2026-12-08. |
 | [45](45-race60-road-motion.md) | 60 fps road motion steps at the game's picture rate | Done: stripe phase re-taken at the interpolated view position (`163ab73`); 60 fps road audit passes on Cologne and Frankfurt; owner accepted it on 2026-12-08. |
-| [46](46-highres-s5.md) | HUD, weather and tunnels at N× (S5) | Done, owner-accepted 2026-12-22; merged to `main`, not released. |
-| [47](47-highres-cars.md) | Cars at N× as vectors | Done, owner-accepted 2026-12-22; merged to `main`, not released. |
-| [48](48-highres-crash-dust.md) | Crash poses and wheel dust at N× | Done, owner-accepted 2026-12-23; merged to `main`, not released. |
+| [46](46-highres-s5.md) | HUD, weather and tunnels at N× (S5) | Done, owner-accepted 2026-12-22; shipped in v0.8.0. |
+| [47](47-highres-cars.md) | Cars at N× as vectors | Done, owner-accepted 2026-12-22; shipped in v0.8.0. |
+| [48](48-highres-crash-dust.md) | Crash poses and wheel dust at N× | Done, owner-accepted 2026-12-23; shipped in v0.8.0. |
 | [49](49-highres-objects-messages.md) | Messages, speech bubbles, roadside objects and poles at N× | Done, owner-accepted 2026-12-23; not part of v0.8.0. |

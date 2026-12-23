@@ -1,6 +1,6 @@
 # Task 46: high-resolution HUD, effects and tunnels (S5)
 
-**Status: done, owner-accepted on 2026-12-22**; merged to `main`, not released. Implemented directly by
+**Status: done, owner-accepted on 2026-12-22**; shipped in v0.8.0. Implemented directly by
 Opus, without workers.
 
 ## Owner rules

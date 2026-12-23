@@ -4,7 +4,18 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.7.1**, tagged at `339233e` and published on
+The latest public release is **v0.8.0**, tagged at `ed06fa4` and published on
+2026-12-23 ([release notes](../release/v0.8.0.md), CI run 51379456075, all
+three platforms green; the macOS job only got a runner on its eighth attempt).
+It added to v0.7.1 the vector drawings at 2×/3×/4×: HUD, weather and tunnels
+(task 46), cars and nitro (task 47), crash poses, jumps and wheel dust
+(task 48). Known cosmetic flaw, only above 1×: a thin strip of scenery can show
+at the top of some tunnel mouths; fixed after the tag in `865c1c5`.
+
+**On `main`, not released:** task 49 (messages, speech bubbles, roadside
+objects, poles and tunnel lamps) and that tunnel fix.
+
+v0.7.1 was tagged at `339233e` and published on
 2026-12-09 ([release notes](../release/v0.7.1.md), CI run 48208010480, all
 three platforms green). It only fixes saving the TG2 options on Windows
 (issues #3 and #4, `36a29a2`): `tg2_options_save` replaced `settings.ini`
@@ -61,14 +72,14 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 ## Open work
 
 - **Messages, speech bubbles, roadside objects and poles at N× — task 49:
-  done**, owner-accepted 2026-12-23, not part of v0.8.0. Details:
+  done**, owner-accepted 2026-12-23, on `main`, not part of v0.8.0; it needs the
+  owner's request to be released. Details:
   [task 49](tasks/49-highres-objects-messages.md). The stage backgrounds are
   still native; the owner put them off as a much larger job.
 - **Crash poses and wheel dust at N× — task 48: done**, owner-accepted
-  2026-12-23, on `main`, not released. The spin, the rollover and the jump with
+  2026-12-23, shipped in v0.8.0. The spin, the rollover and the jump with
   their shadows, and the dust, smoke and sparks from the wheels are vectors.
-  Details: [task 48](tasks/48-highres-crash-dust.md). Do not publish a release
-  before the owner asks for one.
+  Details: [task 48](tasks/48-highres-crash-dust.md).
 - **Frankfurt (Germany 3) native road at N× — task 44: done** (fixed on
   `main` in `09124e0`; the owner played Frankfurt at 4× with 60 fps and
   accepted it on 2026-12-08). Cause: the N×
@@ -97,7 +108,7 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   actors disabled. Compare failing 1×/N× rows before changing a renderer or
   threshold.
 - **High-resolution S5 (HUD/effects/weather/tunnel art) — task 46:**
-  done as vectors, owner-accepted 2026-12-22; on `main`, not released.
+  done as vectors, owner-accepted 2026-12-22, shipped in v0.8.0.
   See [task 46](tasks/46-highres-s5.md). S6 (full combined N×/60-fps temporal
   qualification) and S7 (live scale changes) remain separate. See
   [HIGHRES.md](HIGHRES.md) and [ROADMAP.md](ROADMAP.md).
