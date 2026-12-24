@@ -1,7 +1,6 @@
 # Project status (2026-12-24)
 
-The latest public release is **v0.8.2** (2026-12-24); `main` also has the
-alternate title music option, not released. [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
+The latest public release is **v0.8.3** (2026-12-24). [CONTINUATION.md](CONTINUATION.md) records the shipped contents and the
 open work; older checkpoints are in
 [the archived log](history/continuation-log-2026-11.md).
 
@@ -66,7 +65,7 @@ submodule pin is upstream `dd520f1`.
 
 ## For playtests
 
-Stable release: v0.8.2. Dev build: `build-main/TG2Recomp ~/roms/genesis/tg2.bin`.
+Stable release: v0.8.3. Dev build: `build-main/TG2Recomp ~/roms/genesis/tg2.bin`.
 
 ## History: the road to v0.1.0
 

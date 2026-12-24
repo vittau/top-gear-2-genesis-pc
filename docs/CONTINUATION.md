@@ -4,12 +4,16 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.8.2**, tagged at `e5b0e07` and published on
+The latest public release is **v0.8.3**, tagged at `e577053` and published on
+2026-12-24 ([release notes](../release/v0.8.3.md), CI run 51688904058, all
+three platforms green). It adds the optional alternate title music
+([AUDIO.md](AUDIO.md), MODS → ALT TITLE MUSIC, default OFF).
+
+v0.8.2 was tagged at `e5b0e07` and published on
 2026-12-24 ([release notes](../release/v0.8.2.md), CI run 51683386468, all
 three platforms green). It fixes the lag spikes at N× on slow hosts
 ([HIGHRES.md §19](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24)) and carries the
-new application icon ([APP_ICON.md](APP_ICON.md)). `main` since then has only
-the alternate title music option, not released.
+new application icon ([APP_ICON.md](APP_ICON.md)).
 
 v0.8.1 was tagged at `8b112eb` and published on
 2026-12-23 ([release notes](../release/v0.8.1.md), CI run 51458304265, all
@@ -81,7 +85,7 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Alternate title music — done**, owner-accepted 2026-12-24, on `main`, not released:
+- **Alternate title music — done**, owner-accepted 2026-12-24, shipped in v0.8.3:
   MODS → ALT TITLE MUSIC, default OFF. See [AUDIO.md](AUDIO.md).
 - **Lag spikes on the Steam Deck at 4× — fixed in v0.8.2, waiting for the owner's
   check on the Deck** (2026-12-24). v0.8.x could show almost no
