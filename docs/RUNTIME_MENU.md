@@ -13,7 +13,7 @@ all setting keys, defaults, value callbacks and restart requirements are retaine
 | Audio | AUDIO | Volume; Unfiltered audio; Music volume; SFX volume |
 | Sound | AUDIO | RACE SOUND |
 | System | SYSTEM | Resume game; Quit game |
-| Mods | MODS | Widescreen; Aspect ratio; Diagnostics (bug report); 60 fps races; HUD; Hide overscan |
+| Mods | MODS | Widescreen; Aspect ratio; Diagnostics (bug report); 60 fps races; HUD; Hide overscan; Sky gradients; Alt title music |
 | Save states | SAVE STATES | Slot; Save state; Load state |
 
 The shared UI exposes an optional section-name mapping plus an explicit section

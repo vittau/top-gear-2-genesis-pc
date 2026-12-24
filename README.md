@@ -56,6 +56,10 @@ macOS (Apple Silicon and Intel).
   ramps for rain, snow and fog and a deep blue night sky. It follows hills,
   lightning, fades and split screen. Off by default.
 
+- **Alternate title music (optional).** *Mods → ALT TITLE MUSIC* plays, on the
+  title screen, a complete song that is on the cartridge but that the original
+  game never uses. Off by default.
+
 - **Music and sound effects together.** The original makes you choose music
   *or* sound effects during races. A new **BOTH** choice in the game's own
   *Sound → Race Sound* menu plays them together.
@@ -308,6 +312,7 @@ saved to `settings.ini`:
 | Music volume, SFX volume | 0–100 % of the original mix | 100 % |
 | Internal resolution (experimental) | 1× (off), 2×, 3×, 4×; applies on the next launch | 1× |
 | Sky gradients (Mods) | On, Off | Off |
+| Alternate title music (Mods) | On, Off | Off |
 | Diagnostics (bug report) | On, Off | Off |
 
 Race sound is also in the game's own *Sound* menu. Both menus change the same

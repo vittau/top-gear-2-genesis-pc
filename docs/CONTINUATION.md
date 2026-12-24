@@ -4,13 +4,18 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.8.1**, tagged at `8b112eb` and published on
+The latest public release is **v0.8.2**, tagged at `e5b0e07` and published on
+2026-12-24 ([release notes](../release/v0.8.2.md), CI run 51683386468, all
+three platforms green). It fixes the lag spikes at N× on slow hosts
+([HIGHRES.md §19](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24)) and carries the
+new application icon ([APP_ICON.md](APP_ICON.md)). `main` since then has only
+the alternate title music option, not released.
+
+v0.8.1 was tagged at `8b112eb` and published on
 2026-12-23 ([release notes](../release/v0.8.1.md), CI run 51458304265, all
 three platforms green). It added to v0.8.0 the messages, speech bubbles,
 roadside objects, poles and tunnel lamps as vectors at N× (task 49) and the fix
-for the strip of scenery at the top of some tunnel mouths (`865c1c5`). `main`
-since then has only the new application icon ([APP_ICON.md](APP_ICON.md)),
-not released.
+for the strip of scenery at the top of some tunnel mouths (`865c1c5`).
 
 v0.8.0 was tagged at `ed06fa4` and published on
 2026-12-23 ([release notes](../release/v0.8.0.md), CI run 51379456075, all
@@ -76,8 +81,10 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Lag spikes on the Steam Deck at 4× — fixed on `main`, waiting for the owner's
-  check on the Deck** (2026-12-24, not released). v0.8.x could show almost no
+- **Alternate title music — on `main`, waiting for the owner's check** (2026-12-24):
+  MODS → ALT TITLE MUSIC, default OFF. See [AUDIO.md](AUDIO.md).
+- **Lag spikes on the Steam Deck at 4× — fixed in v0.8.2, waiting for the owner's
+  check on the Deck** (2026-12-24). v0.8.x could show almost no
   pictures once a frame cost more than 16.7 ms. Causes, measurements and what is
   left: [HIGHRES.md §19](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24).
 - **Messages, speech bubbles, roadside objects and poles at N× — task 49:

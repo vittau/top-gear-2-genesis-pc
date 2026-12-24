@@ -91,6 +91,23 @@ Readers of `$FF240E` (raw-ROM scan of `-$5FFA(a3)`):
   at `$FF16BE`, masks to 2 bits, and sends track `{1,2,3,6}` from the table
   at `$02522A`.
 
+### Alternate title music (MODS → ALT TITLE MUSIC, default OFF)
+
+* The game asks the driver for songs 1, 2, 3 and 6 only: the routines from
+  `$025170` to `$02522E` and the MUSIC TEST table at `$01F18E`. Songs **4** and
+  **5** also play and are complete tunes; nothing calls them. The owner finds song
+  5 close to the SNES version's title theme.
+* `$0251D8` plays the title song (1) unless the status byte says it is already
+  playing. A published Game Genie code, `AZJT-EAHL`, changes the byte at `$0251EB`
+  from 1 to 5. The port does the same natively: with the option on, `policy_title`
+  replaces the routine; with it off, the original code runs.
+* Changing the option while the title song plays asks for the other one at once,
+  with the two mailbox writes of `$024CD4`. The main menu keeps the title song, as
+  in the original. A race whose track is song 1 keeps song 1.
+* Checked: song 5 plays for more than four minutes without stopping; the choice is
+  saved in `[mods.titlemusic]`; `tools/regression.py` is unchanged with it off.
+  `TG2_ALT_TITLE_MUSIC=1` turns it on for captures.
+
 ### Race SFX: 68k FM/PSG engine plus a small Z80 image
 
 * FM engine: `$070A12` starts a channel, `$070AC0` updates six FM channels,

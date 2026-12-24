@@ -297,6 +297,38 @@ static void policy_track(int finish) /* $251F4 / $2522E */
     }
     policy_sr_restore(); policy_tick(16);
 }
+/* The title's song. The music driver holds six; the game asks for 1, 2, 3 and 6
+ * only. Song 5 is a complete tune nothing plays, close to the SNES version's
+ * title theme (docs/AUDIO.md, "Alternate title music"). */
+enum { TITLE_SONG = 1, ALT_TITLE_SONG = 5, Z80_SONG_COMMAND = 0x80, Z80_SONG_STATUS = 0x81 };
+static int s_alt_title, s_title_song;       /* the choice; what the title last asked for */
+static int title_song(void) { return s_alt_title ? ALT_TITLE_SONG : TITLE_SONG; }
+static void policy_title(void) /* $251D8: play the title song unless it is playing */
+{
+    policy_push16(g_cpu.SR,14); policy_mask_irq();
+    policy_call(0x24d22,0x251e2,18);
+    uint8_t track=(uint8_t)title_song(), a=(uint8_t)g_cpu.D[0], v=(uint8_t)(a-track);
+    g_cpu.SR=(g_cpu.SR & ~15u)|(!v?SR_Z:0)|(v&128?SR_N:0)|
+        (((a^track)&(a^v)&128)?SR_V:0)|(a<track?SR_C:0);
+    policy_tick(8); policy_tick(10);
+    if (v) {
+        g_cpu.D[0]=(g_cpu.D[0]&0xffffff00u)|track;
+        policy_flags(track); policy_tick(8);
+        policy_call(0x24cd4,0x251f0,18);
+    }
+    policy_sr_restore(); policy_tick(16);
+}
+/* The option changed while the title song plays: ask for the other one, with
+ * the two mailbox writes of $24CD4. */
+static void follow_title_choice(void)
+{
+    uint8_t *ram = g_machine.bus.z80_ram;
+    if (!s_title_song || s_title_song == title_song() || tg2_race_audio_policy_frozen() ||
+        ram[Z80_SONG_STATUS] != s_title_song) return;
+    s_title_song = title_song();
+    ram[Z80_SONG_COMMAND] = (uint8_t)s_title_song;
+    ram[Z80_SONG_STATUS] = 0;
+}
 static void policy_start(void) /* $25078 */
 {
     policy_push16(g_cpu.SR,14); policy_mask_irq();
@@ -489,6 +521,11 @@ int tg2_audio_hook(uint32_t pc)
     case 0x025078u: if (!both_active()) return 0; policy_start(); return 1;
     case 0x0250E2u: if (!both_active()) return 0; policy_event(0); return 1;
     case 0x02511Cu: if (!both_active()) return 0; policy_event(1); return 1;
+    case 0x0251D8u:
+        s_title_song = title_song();
+        if (!s_alt_title) return 0;
+        policy_title();
+        return 1;
     case 0x0251F4u: if (!both_active()) return 0; policy_track(0); return 1;
     case 0x02522Eu: if (!both_active()) return 0; policy_track(1); return 1;
     case 0x025298u: if (!both_active()) return 0; policy_sfx_only_stop(); return 1;
@@ -698,7 +735,9 @@ void tg2_audio_frame_pre(void)
 {
     adopt_mode();
     update_z80_role();
+    follow_title_choice();
 }
+void tg2_audio_set_alt_title(int on) { s_alt_title = on != 0; }
 
 /* Guest reset or state load: the cartridge reloads its boot value; the
  * player's choice is a host preference and survives it. */

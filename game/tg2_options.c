@@ -60,6 +60,7 @@ static int s_race60 = 1;        /* task default: 60 fps races On */
 static int s_hud_edges = 0;     /* task default: HUD Centered */
 static int s_hide_overscan = 1; /* task default: Hide overscan On */
 static int s_gradient_skies;
+static int s_alt_title;         /* the unused song 5 on the title screen */
 static int s_racesound = 0;     /* 0 = SOUND EFFECTS (stock), 1 = MUSIC, 2 = BOTH */
 static int s_musicvol = 100;    /* % of the stock music level */
 static int s_sfxvol = 100;      /* % of the stock sound-effects level */
@@ -72,7 +73,7 @@ static void apply_volumes(void)
 static void apply_musicvol(int value) { s_musicvol = value; apply_volumes(); }
 static void apply_sfxvol(int value)   { s_sfxvol = value;   apply_volumes(); }
 
-static const char *const s_sky_labels[] = { "OFF", "ON" };
+static const char *const s_switch_labels[] = { "OFF", "ON" };
 
 static const char *const s_hud_choices[] = { "centered", "edges" };
 static const char *const s_hud_labels[]  = { "Centered", "Edges" };
@@ -125,8 +126,16 @@ static const Tg2Option s_options[] = {
       "weather and time of day. Follows hills and palette effects. "
       "Changes take effect immediately. Off keeps the original flat skies.",
       "ON", "OFF",
-      0, &s_gradient_skies, TG2_OPT_BOOL, NULL, s_sky_labels, 2,
+      0, &s_gradient_skies, TG2_OPT_BOOL, NULL, s_switch_labels, 2,
       tg2_video_set_gradient_skies },
+    { 7, "Mods", "titlemusic", "mods.titlemusic", "alternate",
+      "ALT TITLE MUSIC", "ALT TITLE MUSIC", "Sound",
+      "Play another song on the title screen: a complete tune that is on the "
+      "cartridge but that the original game never uses. Changes take effect "
+      "immediately. Off keeps the original title theme.",
+      "ON", "OFF",
+      0, &s_alt_title, TG2_OPT_BOOL, NULL, s_switch_labels, 2,
+      tg2_audio_set_alt_title },
     { 5, "Sound", "racesound", "mods.racesound", "mode",
       "RACE SOUND", "RACE SOUND", "Sound",
       "Stock Top Gear 2 races play either music or sound effects. Both runs "
@@ -341,6 +350,9 @@ void tg2_options_apply_env(void)
     const char *skies = getenv("TG2_GRADIENT_SKIES");
     if (skies) s_gradient_skies = atoi(skies) != 0;
     tg2_video_set_gradient_skies(s_gradient_skies);
+    const char *title = getenv("TG2_ALT_TITLE_MUSIC");
+    if (title) s_alt_title = atoi(title) != 0;
+    tg2_audio_set_alt_title(s_alt_title);
     const char *sound = getenv("TG2_RACE_SOUND");
     if (sound) {
         int mode = 0;
