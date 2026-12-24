@@ -799,6 +799,7 @@ void tg2_hud_paint(const Tg2ActorCanvas *c) {
                         int ox = s_note[i].x * n + x;
                         int clear = 255 - t->weight[0] - t->weight[1] - t->weight[2];
                         if (clear >= 255 || ox < 0 || ox >= c->width) continue;
+                        if (t->weight[0] == 255 && clear == 0) { out[ox] = 0xFF000000u | pal[t->label[0] & 15]; continue; }
                         if (clear < 0) clear = 0;
                         int total = clear + t->weight[0] + t->weight[1] + t->weight[2];
                         uint32_t under = out[ox], colour = 0xFF000000u;

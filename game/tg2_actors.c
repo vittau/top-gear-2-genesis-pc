@@ -902,21 +902,25 @@ static void paint_flat(const Tg2ActorCanvas *c, const Tg2CarArt *art, int at_x, 
     int n = c->scale, sw = art->width * TG2_CAR_SAMPLES, taps = n < 6 ? 4 : 2;
     int left = (at_x + c->origin) * n, top = at_y * n;
     double gap = (double)TG2_CAR_SAMPLES / n;
+    int at[TG2_HIGHRES_MAX_SCALE * 4];      /* one native pixel's samples; they repeat */
+    for (int i = 0; i < n * taps; ++i) at[i] = (int)((i / taps + (i % taps + 0.5) / taps) * gap);
     for (int py = 0; py < art->height * n; ++py) {
         int y = top + py, row = y / n;
         if (y < 0 || row >= c->rows || !c->row_ok[row]) continue;
-        uint32_t *line = c->pixels + (size_t)y * c->stride;
-        for (int px = 0; px < art->width * n; ++px) {
-            int x = left + px;
+        uint32_t *line = c->pixels + (size_t)y * c->stride, pal[16];
+        for (int t = 0; t < 16; ++t) pal[t] = genesis_dac_cram_to_argb(c->state[row].cram[(base + t) & 63], 0);
+        for (int cell = 0; cell < art->width; ++cell) for (int part = 0; part < n; ++part) {
+            int px = cell * n + part, x = left + px;
             if (x < 0 || x >= c->width) continue;
-            unsigned front = c->front[row][x / n], rgb[3] = {0}, hit = 0, all = 2u * (unsigned)(taps * taps);
+            unsigned front = c->front[row][at_x + c->origin + cell], rgb[3] = {0}, hit = 0, all = 2u * (unsigned)(taps * taps);
             if (!over && front && front != TG2_FRONT_TREAD) continue;
             for (int j = 0; j < taps; ++j) for (int i = 0; i < taps; ++i) {
-                int sx = (int)((px + (i + 0.5) / taps) * gap), sy = (int)((py + (j + 0.5) / taps) * gap);
+                int sx = cell * TG2_CAR_SAMPLES + at[part * taps + i];
+                int sy = py / n * TG2_CAR_SAMPLES + at[py % n * taps + j];
                 unsigned t = art->samples[(size_t)sy * sw + (mirror ? sw - 1 - sx : sx)], weight = 2;
                 if (!t) continue;
                 if (t == TG2_CAR_SHADOW) { t = 5; weight = 1; }
-                uint32_t colour = genesis_dac_cram_to_argb(c->state[row].cram[base + t], 0);
+                uint32_t colour = pal[t];
                 hit += weight;             /* in half samples */
                 for (int ch = 0; ch < 3; ++ch) rgb[ch] += ((colour >> (ch * 8)) & 255) * weight;
             }
@@ -1041,6 +1045,18 @@ static void paint_vector(const Tg2ActorCanvas *c, Prepared *p, const Art *m, con
     p->box[0]=x0;p->box[1]=y0;p->box[2]=x1;p->box[3]=y1;
     if (x0<0)x0=0; if (x1>c->width)x1=c->width;
     if (y0<0)y0=0; if (y1>c->rows*c->scale)y1=c->rows*c->scale;
+    /* Where each output column samples the drawing: the same on every row. */
+    static struct { int at[TAPS]; short col; unsigned char inside; } column[4096];
+    if (x1>4096) x1=4096;
+    for (int x=x0;x<x1;++x) {
+        double left=((x-ax)/k-m->x0)*TG2_CAR_SAMPLES;
+        column[x].col=(short)(x/c->scale); column[x].inside=1;
+        for (int i=0;i<taps;++i) {
+            int sx=tg2_floor(left+(i+0.5)*gap);
+            column[x].at[i]=sx<0 || sx>=sw ? -1 : mirror ? sw-1-sx : sx;
+            column[x].inside&=column[x].at[i]>=0;
+        }
+    }
     for (int y=y0;y<y1;++y) {
         int row=y/c->scale;
         if (!c->row_ok[row] || y+0.5>=a->clip*c->scale) continue;
@@ -1050,23 +1066,18 @@ static void paint_vector(const Tg2ActorCanvas *c, Prepared *p, const Art *m, con
         double top=((y-ay)/k-m->y0)*TG2_CAR_SAMPLES;
         const unsigned char *rows[TAPS]; int whole=1;
         for (int j=0;j<taps;++j) {
-            int sy=(int)floor(top+(j+0.5)*gap);
+            int sy=tg2_floor(top+(j+0.5)*gap);
             rows[j]=sy>=0 && sy<sh ? art->samples+(art->height?(size_t)sy*sw:0) : NULL;
             whole&=rows[j]!=NULL;
         }
         uint32_t *line=c->pixels+(size_t)y*c->stride;
         for (int x=x0;x<x1;++x) {
-            int col=x/c->scale; unsigned front=c->front[row][col];
+            int col=column[x].col; unsigned front=c->front[row][col];
             if (c->occluder[row][col] && !high) continue;
+            const int *at=column[x].at;
             int tread=front==TG2_FRONT_TREAD && a->player;
             int blocked=!tread && front && front-1>=a->first_piece;
-            double left=((x-ax)/k-m->x0)*TG2_CAR_SAMPLES;
-            int at[TAPS], inside=whole;
-            for (int i=0;i<taps;++i) {
-                int sx=(int)floor(left+(i+0.5)*gap);
-                at[i]=sx<0 || sx>=sw ? -1 : mirror ? sw-1-sx : sx;
-                inside&=at[i]>=0;
-            }
+            int inside=whole && column[x].inside;
             /* Most pixels lie within one flat colour. */
             if (inside && !tread) {
                 unsigned t=rows[0][at[0]]; int same=1;

@@ -165,8 +165,12 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
 #endif
     static GVDPRasterRow free_row;
     const GVDPRasterRow *original=tg2v_filter_layers;
-    int layers = tg2v_filter_layers && tg2v_filter_layers->width >= (unsigned)nw;
-    if (!line) {
+    /* An overdue picture is never shown: keep it whole but native, and leave
+     * its N x work out so the late tick is repaid (tg2_highres_build). */
+    int late = genesis_frame_overdue();
+    int layers = !late && tg2v_filter_layers && tg2v_filter_layers->width >= (unsigned)nw;
+    if (!line && late) { if (!tg2v_synthesizing) tg2v_select_scene(v); }
+    else if (!line) {
         if (!tg2v_synthesizing) tg2v_select_scene(v);
         tg2v_prepare_actors(v);
         tg2_hud_prepare(v);
@@ -196,8 +200,8 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
     }
     tg2v_filter_foreground=NULL;tg2v_actor_occluder=NULL;tg2v_actor_front=NULL;tg2v_actor_free=0;
     tg2v_filter_layers=original;
-    for (int x = 0; x < w; ++x)
-        out[x] = row1[x / scale];
+    for (int x = 0; x < w1; ++x)
+        for (int k = 0; k < scale; ++k) out[x * scale + k] = row1[x];
 }
 void tg2v_note_crop_row(int line, const uint32_t *out, int w) {
     if (line < CROP_TOP) return;              /* counted when the band is blanked */

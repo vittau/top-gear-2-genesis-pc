@@ -151,7 +151,10 @@ void tg2_sky_paint(uint32_t *pixels,int stride,int width,int scale,int first) {
                 double position=y+(double)j/scale;
                 uint32_t c=ramp(live[y],bottom>top?(position-top)/(bottom-top):1);
                 uint32_t *row=pixels+(size_t)(y*scale+j)*stride;
-                for(int x=0;x<width;++x) if(masks[y][x/scale]) {row[x]=c;++painted;}
+                for(int x=0;x<frame_width;++x) if(masks[y][x]) {
+                    for(int k=0;k<scale;++k) row[x*scale+k]=c;
+                    painted+=(unsigned)scale;
+                }
             }
         }
     }

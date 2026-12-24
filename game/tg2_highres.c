@@ -943,15 +943,24 @@ static void native_dump(const uint32_t *pixels, int stride, int scale, int w1, i
 #endif
 /* Bilinear RGB on native art, with premultiplied binary layer coverage.
  * The analytic road is the destination, never a source of this filter. A
- * footprint containing only plane B leaves the road byte-identical. */
-static void filter_native(uint32_t *pixels, int stride, int w1, int scale,
-                          int first, int last, FILE *coverage) {
+ * footprint containing only plane B leaves the road byte-identical.
+ * One step of the loop is the `scale` output pixels between two native pixel
+ * centres: they share the same four texels, so an uncovered step is skipped and
+ * a flat one filled. `scale` is a constant in every caller, which removes the
+ * divisions (about seven a pixel) from the inner loop. */
+#if defined(__GNUC__) || defined(__clang__)
+#define FILTER_INLINE static inline __attribute__((always_inline))
+#else
+#define FILTER_INLINE static __forceinline
+#endif
+FILTER_INLINE void filter_rows(uint32_t *pixels, int stride, int w1, const int scale,
+                               int first, int last, FILE *coverage) {
 #ifdef GEN_ENABLE_TRACE
-    unsigned char mask_row[4096];
+    static unsigned char mask_row[4096];
 #else
     (void)coverage;
 #endif
-    int den = 2 * scale, area = den * den;
+    const int den = 2 * scale, area = den * den, width = w1 * scale;
     for (int y = first * scale; y < last * scale; ++y) {
         int sy = y / scale, fy = 2 * (y % scale) + 1 - scale;
         if (fy < 0) { --sy; fy += den; }
@@ -959,33 +968,59 @@ static void filter_native(uint32_t *pixels, int stride, int w1, int scale,
         const uint32_t *r0 = s_native_rgb[y0], *r1 = s_native_rgb[y1];
         const unsigned char *a0 = s_native_foreground[y0], *a1 = s_native_foreground[y1];
         uint32_t *row = pixels + (size_t)y * stride;
-        for (int x = 0; x < w1 * scale; ++x) {
-            int sx = x / scale, fx = 2 * (x % scale) + 1 - scale;
-            if (fx < 0) { --sx; fx += den; }
+        /* Output pixel x lies between native centres sx and sx + 1, where
+         * x = sx * scale + scale / 2 + k. */
+        for (int sx = -1; sx < w1; ++sx) {
             int x0 = sx < 0 ? 0 : sx, x1 = sx + 1 >= w1 ? w1 - 1 : sx + 1;
-            int w00 = (den - fx) * (den - fy) * a0[x0];
-            int w10 = fx * (den - fy) * a0[x1];
-            int w01 = (den - fx) * fy * a1[x0];
-            int w11 = fx * fy * a1[x1];
-            int alpha = w00 + w10 + w01 + w11;
-#ifdef GEN_ENABLE_TRACE
-            if (coverage) mask_row[x] = (unsigned char)((alpha * 255 + area / 2) / area);
-#endif
-            if (!alpha) continue;
+            int start = sx * scale + scale / 2;
+            int k0 = start < 0 ? -start : 0, k1 = start + scale > width ? width - start : scale;
+            int f00 = a0[x0], f10 = a0[x1], f01 = a1[x0], f11 = a1[x1];
             uint32_t c00 = r0[x0], c10 = r0[x1], c01 = r1[x0], c11 = r1[x1];
-            uint32_t out = 0xFF000000, under = row[x];
-            for (int shift = 0; shift <= 16; shift += 8) {
-                unsigned c = ((c00 >> shift) & 255) * w00 + ((c10 >> shift) & 255) * w10 +
-                             ((c01 >> shift) & 255) * w01 + ((c11 >> shift) & 255) * w11 +
-                             ((under >> shift) & 255) * (area - alpha);
-                out |= ((c + area / 2) / area) << shift;
+            if (!(f00 | f10 | f01 | f11)) {
+#ifdef GEN_ENABLE_TRACE
+                if (coverage) for (int k = k0; k < k1; ++k) mask_row[start + k] = 0;
+#endif
+                continue;
             }
-            row[x] = out;
+            if (f00 & f10 & f01 & f11 && c00 == c10 && c00 == c01 && c00 == c11) {
+                for (int k = k0; k < k1; ++k) row[start + k] = 0xFF000000u | c00;
+#ifdef GEN_ENABLE_TRACE
+                if (coverage) for (int k = k0; k < k1; ++k) mask_row[start + k] = 255;
+#endif
+                continue;
+            }
+            for (int k = k0; k < k1; ++k) {
+                int fx = 2 * k + 1 - (scale & 1);
+                int w00 = (den - fx) * (den - fy) * f00;
+                int w10 = fx * (den - fy) * f10;
+                int w01 = (den - fx) * fy * f01;
+                int w11 = fx * fy * f11;
+                int alpha = w00 + w10 + w01 + w11;
+#ifdef GEN_ENABLE_TRACE
+                if (coverage) mask_row[start + k] = (unsigned char)((alpha * 255 + area / 2) / area);
+#endif
+                if (!alpha) continue;
+                uint32_t out = 0xFF000000, under = row[start + k];
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    unsigned c = ((c00 >> shift) & 255) * (unsigned)w00 + ((c10 >> shift) & 255) * (unsigned)w10 +
+                                 ((c01 >> shift) & 255) * (unsigned)w01 + ((c11 >> shift) & 255) * (unsigned)w11 +
+                                 ((under >> shift) & 255) * (unsigned)(area - alpha);
+                    out |= ((c + (unsigned)area / 2) / (unsigned)area) << shift;
+                }
+                row[start + k] = out;
+            }
         }
 #ifdef GEN_ENABLE_TRACE
-        if (coverage) fwrite(mask_row, 1, (size_t)w1 * scale, coverage);
+        if (coverage) fwrite(mask_row, 1, (size_t)width, coverage);
 #endif
     }
+}
+static void filter_native(uint32_t *pixels, int stride, int w1, int scale,
+                          int first, int last, FILE *coverage) {
+    if (scale == 2) filter_rows(pixels, stride, w1, 2, first, last, coverage);
+    else if (scale == 3) filter_rows(pixels, stride, w1, 3, first, last, coverage);
+    else if (scale == 4) filter_rows(pixels, stride, w1, 4, first, last, coverage);
+    else filter_rows(pixels, stride, w1, scale, first, last, coverage);
 }
 
 int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
@@ -998,6 +1033,15 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
     int w1 = width / scale;
     if (w1 < native_w || w1 > 4096)
         return 0;
+    if (genesis_frame_overdue()) {
+        /* The runner will not show this picture. Give it its height (rewind
+         * keeps thumbnails) and nothing else. Building it all the same made a
+         * slow host fall further behind on every frame it skipped, until the
+         * pacer gave up a quarter of a second later. */
+        for (int y = native_h * scale - 1; y > 0; --y)
+            memcpy(pixels + (size_t)y * stride, pixels + (size_t)(y / scale) * stride, (size_t)width * sizeof *pixels);
+        return native_h * scale;
+    }
     int timing = highres_timing();
     double started = timing ? highres_now_us() : 0;
     int origin = (w1 - native_w) / 2;

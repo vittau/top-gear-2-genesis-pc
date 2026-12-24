@@ -7,6 +7,10 @@ extern "C" {
 
 enum { TG2_CAR_SAMPLES = 24, TG2_CAR_SHADOW = 15 };   /* samples per native pixel */
 
+/* floor() and ceil() are library calls on baseline x86-64, too slow per pixel. */
+static inline int tg2_floor(double v) { int i = (int)v; return i - (v < i); }
+static inline int tg2_ceil(double v) { int i = (int)v; return i + (v > i); }
+
 /* One drawing: palette-line colour per sample (0 = clear, TG2_CAR_SHADOW =
  * half-transparent ground shadow), row by row. */
 typedef struct Tg2CarArt {

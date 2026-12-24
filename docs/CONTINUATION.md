@@ -76,6 +76,10 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
+- **Lag spikes on the Steam Deck at 4× — fixed on `main`, waiting for the owner's
+  check on the Deck** (2026-12-24, not released). v0.8.x could show almost no
+  pictures once a frame cost more than 16.7 ms. Causes, measurements and what is
+  left: [HIGHRES.md §19](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24).
 - **Messages, speech bubbles, roadside objects and poles at N× — task 49:
   done**, owner-accepted 2026-12-23, shipped in v0.8.1. Details:
   [task 49](tasks/49-highres-objects-messages.md). The stage backgrounds are

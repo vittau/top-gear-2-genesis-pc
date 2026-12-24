@@ -2096,3 +2096,33 @@ native when it is not known.
 `tg2_video` reports `vector_objects`, `native_objects` (promoted, but with an
 unknown drawing), `left_native` (pieces never promoted, by kind),
 `vector_messages`, `native_messages` and `unknown_message` (its hash).
+
+## 19. Cost on a slow host (2026-12-24)
+
+The owner reported massive lag spikes on the Steam Deck at 4×. Three causes, all
+in the N× presentation code; the fixes leave every shown pixel as it was.
+
+1. **A skipped picture was still built.** When a tick is late the runner does not
+   show its picture, to catch up, but `tg2_highres_build` drew it all the same.
+   Once a frame cost a little more than 16.7 ms the delay could only grow: almost
+   nothing was shown until the pacer gave up at 250 ms, and then again. An overdue
+   picture now stays native: no actor preparation, no N× drawing.
+2. **Trees were drawn in the middle of the race.** `tg2_art_fill` scanned the whole
+   height of the bitmap (about 2,500 rows) for every leaf. It now visits only the
+   rows each edge crosses.
+3. **Divisions and library calls per pixel.** The linear filter did about seven
+   integer divisions a pixel, `paint_vector` recomputed its sample columns on every
+   row with `floor()`, a library call on baseline x86-64.
+
+| Measured on the development Mac (4×, 16:9, 60 fps) | Before | After |
+|---|---|---|
+| First drawing of the largest tree (synthetic texels) | 67.5 ms | 5.1 ms |
+| Worst frame of the Canada drive, simulation phase | 45.6 ms | no spike above 8 ms |
+| Mean CPU per frame, linear filter off (four tracks) | 5.3 ms | 4.7 ms |
+| Mean CPU per frame, linear filter on (four tracks) | 8.6 ms | 5.9 ms |
+| Artificial load, +15 ms a frame | 0 fps shown, game at 95% | 47 fps, game at 100% |
+| Artificial load, +18 ms a frame | 1 fps shown, game at 81% | 41 fps, game at 100% |
+
+The Deck itself is not measured yet. What is left for a slow host: the 60 fps
+history copies the whole 64 KiB VDP state for each of 224 rows of a new picture,
+and everything runs on one thread.

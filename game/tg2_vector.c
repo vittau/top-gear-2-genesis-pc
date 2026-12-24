@@ -4,26 +4,39 @@
 #include <math.h>
 #include <string.h>
 
-/* Even-odd fill of the sample centres inside a polygon. */
+/* Even-odd fill of the sample centres inside a polygon. Each edge visits only
+ * the rows it crosses: a tree is thousands of small leaves on a bitmap of
+ * 2,500 rows, and it is first drawn in the middle of a race. */
 void tg2_art_fill(Art *a, int colour, const double (*p)[2], int count) {
-    int w = a->width * Q;
-    for (int y = 0; y < a->height * Q; ++y) {
-        double cross[MAX_POINTS], yc = (y + 0.5) / Q;
-        int n = 0;
+    enum { BATCH = 64 };
+    static double cross[BATCH][MAX_POINTS];
+    int w = a->width * Q, h = a->height * Q;
+    if (count < 1 || count > MAX_POINTS) return;
+    double low = p[0][1], high = p[0][1];
+    for (int i = 1; i < count; ++i) { low = fmin(low, p[i][1]); high = fmax(high, p[i][1]); }
+    int first = (int)fmax(0, floor(low * Q) - 1), end = (int)fmin(h, ceil(high * Q) + 1);
+    for (int top = first; top < end; top += BATCH) {
+        int rows = end - top < BATCH ? end - top : BATCH, n[BATCH] = {0};
         for (int i = 0; i < count; ++i) {
             const double *s = p[i], *e = p[(i + 1) % count];
-            if ((s[1] <= yc) == (e[1] <= yc)) continue;
-            double x = s[0] + (e[0] - s[0]) * (yc - s[1]) / (e[1] - s[1]);
-            int k = n++;
-            while (k && cross[k - 1] > x) { cross[k] = cross[k - 1]; --k; }
-            cross[k] = x;
+            int y0 = (int)fmax(top, floor(fmin(s[1], e[1]) * Q) - 1);
+            int y1 = (int)fmin(top + rows, ceil(fmax(s[1], e[1]) * Q) + 1);
+            for (int y = y0; y < y1; ++y) {
+                double yc = (y + 0.5) / Q, *c = cross[y - top];
+                if ((s[1] <= yc) == (e[1] <= yc)) continue;
+                double x = s[0] + (e[0] - s[0]) * (yc - s[1]) / (e[1] - s[1]);
+                int k = n[y - top]++;
+                while (k && c[k - 1] > x) { c[k] = c[k - 1]; --k; }
+                c[k] = x;
+            }
         }
-        for (int i = 0; i + 1 < n; i += 2) {
-            int x0 = (int)ceil(cross[i] * Q - 0.5), x1 = (int)ceil(cross[i + 1] * Q - 0.5);
-            if (x0 < 0) x0 = 0;
-            if (x1 > w) x1 = w;
-            if (x1 > x0) memset(a->samples + (size_t)y * w + x0, colour, (size_t)(x1 - x0));
-        }
+        for (int r = 0; r < rows; ++r)
+            for (int i = 0; i + 1 < n[r]; i += 2) {
+                int x0 = tg2_ceil(cross[r][i] * Q - 0.5), x1 = tg2_ceil(cross[r][i + 1] * Q - 0.5);
+                if (x0 < 0) x0 = 0;
+                if (x1 > w) x1 = w;
+                if (x1 > x0) memset(a->samples + (size_t)(top + r) * w + x0, colour, (size_t)(x1 - x0));
+            }
     }
 }
 void tg2_art_poly(Art *a, int colour, const float *v, int values) {
