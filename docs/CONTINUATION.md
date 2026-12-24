@@ -81,7 +81,7 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Alternate title music — on `main`, waiting for the owner's check** (2026-12-24):
+- **Alternate title music — done**, owner-accepted 2026-12-24, on `main`, not released:
   MODS → ALT TITLE MUSIC, default OFF. See [AUDIO.md](AUDIO.md).
 - **Lag spikes on the Steam Deck at 4× — fixed in v0.8.2, waiting for the owner's
   check on the Deck** (2026-12-24). v0.8.x could show almost no
