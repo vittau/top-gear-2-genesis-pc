@@ -23,12 +23,14 @@
 
 enum { CROP_TOP = 8, CROP_BOTTOM = 16, CROP_BANDS = CROP_TOP + CROP_BOTTOM };
 enum { MAX_PIECES = 2048, HISTORY = 4 };
-/* One mapper call ($B584) for an entry of the track's object list. The game
- * keeps one entry for every four depth rows, so `place` (the entry's distance
- * along the track, in entries) names the object in every picture. `record` and
+/* One mapper call ($B584) for an entry of the track's object list or a rival
+ * (kind 0, `place` CAR_PLACE and its slot in the list of cars). The game keeps
+ * one entry for every four depth rows, so `place` (the entry's distance along
+ * the track, in entries) names the object in every picture. `record` and
  * `nth` tell a compound object's parts apart: a pole's shaft segments from the
  * ground up, and its head. An object's first part stands at its anchor. */
-enum { MAX_PARTS = 512 };          /* 32 entries are in sight at most      */
+enum { MAX_PARTS = 512,             /* 32 entries are in sight at most      */
+       CAR_PLACE = 1 << 16 };       /* beyond every entry of a track        */
 typedef struct {
     unsigned place, record;
     short x, y, first, nth;     /* anchor; the object's first part          */
@@ -45,7 +47,7 @@ typedef struct {
     int x, y;
     unsigned attr, size;
     int actor;
-    short part;                 /* scenery part, or -1: a car               */
+    short part;                 /* its part, or -1: the player's car        */
     unsigned char kind, beside; /* beside: the game's horizontal cull took it */
 } Piece;
 /* The V-ints whose physics a picture shows; 0 when its build was not seen.

@@ -136,7 +136,7 @@ static void put_word(unsigned char *p, unsigned a, unsigned x) {
     p[a & 65535] = x >> 8;
     p[(a + 1) & 65535] = x;
 }
-/* How far each scenery part of the nearer picture has moved. An object is
+/* How far each part of the nearer picture has moved. An object is
  * found in the other picture by its place on the track, never by its tiles:
  * in a row of equal trees, one reaches the size the next has just left. A
  * part keeps its own counterpart (a pole's head rises over its shaft); when
@@ -174,9 +174,9 @@ static void move_sprite(GVDP *out, unsigned entry, unsigned x, unsigned y) {
     put_word(out->vram, entry, y);
     put_word(out->vram, entry + 6, x);
 }
-/* Scenery moves with its object. Every other sprite (cars, HUD, messages,
- * flames, dust) is matched by tile/size and nearest screen position, never by
- * the SAT allocation index (the game builds that list backwards and culls
+/* Scenery and rivals move with their object. Every other sprite (the player's
+ * car, HUD, messages, flames, dust) is matched by tile/size and nearest screen
+ * position, never by the SAT allocation index (the game builds that list backwards and culls
  * entries). Appearance/disappearance and animation changes keep the older
  * picture. `near` and `far` are the scenes of `out` and `b`. */
 static void mix_sprites(GVDP *out, const GVDP *b, const Scene *near, const Scene *far) {
@@ -391,9 +391,9 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         }
     }
     /* The 1x synthesized SAT rounds piece positions. Derive each actor's
-     * integer reference from its object, or a car's from those same pieces,
-     * then retain the interpolated fraction inside that integer cell, as on
-     * native projection endpoints. */
+     * integer reference from its object, or the player's car's from those same
+     * pieces, then retain the interpolated fraction inside that integer cell,
+     * as on native projection endpoints. */
     for(unsigned i=0;i<a->actors.count;++i) {
         const Tg2Actor *original=&a->actors.actors[i];
         Tg2Actor *actor=&mixed_scene.actors.actors[i];
