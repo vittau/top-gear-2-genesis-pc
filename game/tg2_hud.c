@@ -10,7 +10,7 @@
 #include "tg2_hud.h"
 #include "tg2_actors.h"
 #include "tg2_highres.h"
-#include "tg2_memory.h"
+#include "tg2_video_reads.h"
 
 #include "video/genesis_dac.h"
 #include "video/genesis_vdp.h"
@@ -85,13 +85,12 @@ static int s_vram_valid;
 static unsigned char native_label(int s, int x, int y) {
     int t = s_cell_tile[s][y >> 3][x >> 3];
     if (t < 0) return 0;
-    unsigned b = s_vram[t * 32 + (y & 7) * 4 + (x & 7) / 2];
-    return x & 1 ? b & 15 : b >> 4;
+    return tg2_tile_texel(s_vram, t, x, y);
 }
 /* One 8-pixel row of a surface column against 4 ROM bytes. */
 static int row_is(int s, int cx, int y, const unsigned char *rom) {
     int t = s_cell_tile[s][y >> 3][cx];
-    return t >= 0 && !memcmp(&s_vram[t * 32 + (y & 7) * 4], rom, 4);
+    return t >= 0 && !memcmp(tg2_tile_row(s_vram, t, y), rom, 4);
 }
 static int column_is(int s, int cx, int y, unsigned rom, int rows) {
     for (int i = 0; i < rows; ++i)

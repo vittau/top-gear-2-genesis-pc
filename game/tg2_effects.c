@@ -13,7 +13,7 @@
 #include "tg2_effects.h"
 #include "tg2_actors.h"
 #include "tg2_highres.h"
-#include "tg2_memory.h"
+#include "tg2_video_reads.h"
 
 #include "video/genesis_dac.h"
 
@@ -36,10 +36,7 @@ int tg2_effects_active(void) {
 /* Plane-A texel: palette index, or 0 when it is clear or low priority. */
 static unsigned texel(const GVDP *v, int x, int y) {
     unsigned a = tg2_word(v->vram, ((v->reg[2] & 56u) << 10) + (unsigned)(((y >> 3) & 63) * 64 + ((x >> 3) & 63)) * 2);
-    unsigned px = (unsigned)x & 7, py = (unsigned)y & 7;
-    if (a & 0x800) px ^= 7;
-    if (a & 0x1000) py ^= 7;
-    unsigned b = v->vram[((a & 2047) * 32 + py * 4 + px / 2) & 65535], c = px & 1 ? b & 15 : b >> 4;
+    unsigned c = tg2_plane_texel(v, a, x, y);
     return c && (a & 0x8000) ? ((a >> 9) & 48) | c : 0;
 }
 static int scroll_a(const GVDP *v, int line) {

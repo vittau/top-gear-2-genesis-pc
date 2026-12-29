@@ -11,7 +11,7 @@
 #include "cmd_server.h"
 #include "genesis_runtime.h"
 #include "tg2_race.h"
-#include "tg2_memory.h"
+#include "tg2_video_reads.h"
 #include "tg2_road_phase.h"
 #include "video/genesis_dac.h"
 #include "video/genesis_vdp.h"

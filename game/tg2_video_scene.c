@@ -142,15 +142,6 @@ void tg2v_select_scene(const GVDP *v) {
             }
         }
 }
-/* Replay just the host sprite ownership from the immutable row. The real
- * evaluator already ran once in the engine seam; this changes no VDP flags. */
-static unsigned sprite_texel(const GVDP *v, unsigned attr, unsigned size, int dx, int dy) {
-    int w=(((size>>2)&3)+1)*8,h=((size&3)+1)*8;
-    int sx=attr&0x800?w-1-dx:dx,sy=attr&0x1000?h-1-dy:dy;
-    unsigned tile=((attr&2047)+(sx/8)*(h/8)+sy/8)&2047;
-    unsigned b=v->vram[(tile*32+(sy&7)*4+(sx&7)/2)&65535];
-    return sx&1?b&15:b>>4;
-}
 int tg2v_promoted_sat(int link) {
     return tg2v_shown && link<64 && tg2v_shown->sat_piece[link]>=0 &&
         tg2_actors_promoted(tg2v_shown->pieces[tg2v_shown->sat_piece[link]].actor);
@@ -174,6 +165,8 @@ void tg2v_prepare_actors(const GVDP *v) {
         tg2_actors_note_sat(i,count,inside,matched,bad_position);
     }
 }
+/* Replay just the host sprite ownership from the immutable row. The real
+ * evaluator already ran once in the engine seam; this changes no VDP flags. */
 void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                               uint32_t *out,GVDPRasterRow *free_row,unsigned short *owners) {
     *free_row=*tg2v_filter_layers;
@@ -196,7 +189,9 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
             for(int dx=0;dx<w;++dx) {
                 int x=xword-128+dx;
                 if(x<0||x>=nw)continue;
-                unsigned c=sprite_texel(v,attr,sz,dx,line-y);
+                int sx=tg2_sprite_x(attr,dx,w),sy=tg2_sprite_y(attr,line-y,h);
+                unsigned tile=tg2_sprite_tile(attr,sx,sy,h);
+                unsigned c=tg2_tile_texel(v->vram,tile,sx,sy);
                 if(!c)continue;
                 int removed=actor || flame==2 || (flame && c!=5);
                 c|=(attr>>9)&48;
@@ -204,8 +199,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                 if(!removed && !kept[x]) {
                     kept[x]=c;hi[x]=!!(attr&0x8000);
                     /* Effects pass over a HUD tile that is redrawn later. */
-                    int sx=attr&0x800?w-1-dx:dx,sy=attr&0x1000?h-1-(line-y):line-y;
-                    front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|(((attr&2047)+(sx/8)*(h/8)+sy/8)&2047));
+                    front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|tile);
                     int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
                     int tread=piece<0 && (c&15)==5 && tg2_actors_tread_sprite(attr,sz,y);
                     owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;

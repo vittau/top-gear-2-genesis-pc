@@ -323,16 +323,11 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
         int sy = line - s->y;
         if (sy < 0 || sy >= sh)
             continue;
-        if (s->attr & 0x1000)
-            sy = sh - 1 - sy;
         for (int dx = 0; dx < sw; ++dx) {
             int nx = s->x + dx, ox = origin + nx;
             if (ox < 0 || ox >= w || (nx >= 0 && nx < nw) || covered[ox])
                 continue;
-            int sx = s->attr & 0x800 ? sw - 1 - dx : dx;
-            unsigned tile = ((s->attr & 2047) + (sx / 8) * (sh / 8) + sy / 8) & 2047;
-            unsigned data = v->vram[(tile * 32 + (sy & 7) * 4 + (sx & 7) / 2) & 65535];
-            unsigned c = sx & 1 ? data & 15 : data >> 4;
+            unsigned c = tg2_sprite_texel(v, s->attr, dx, sy, sw, sh);
             if (!c)
                 continue;
             covered[ox] = 1;

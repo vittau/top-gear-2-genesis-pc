@@ -1,0 +1,30 @@
+/* Read the displayed VDP snapshot or a saved subset of its tiles. */
+#pragma once
+#include "tg2_memory.h"
+#include "video/genesis_vdp.h"
+
+static inline int tg2_plane_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
+
+/* Each 8x8 tile has four bytes per row, high nibble first. The low 11
+ * attribute bits select the tile. Palette and priority belong to the caller. */
+static inline const unsigned char *tg2_tile_row(const unsigned char *vram, unsigned tile, int y) {
+    return vram + (tile & 2047) * 32 + (y & 7) * 4;
+}
+static inline unsigned tg2_tile_texel(const unsigned char *vram, unsigned tile, int x, int y) {
+    unsigned b = tg2_tile_row(vram, tile, y)[(x & 7) / 2];
+    return x & 1 ? b & 15 : b >> 4;
+}
+static inline unsigned tg2_plane_texel(const GVDP *v, unsigned attr, int x, int y) {
+    return tg2_tile_texel(v->vram, attr, attr & 0x800 ? x ^ 7 : x, attr & 0x1000 ? y ^ 7 : y);
+}
+/* Sprite tiles run down each column. Flip the whole sprite before indexing. */
+static inline int tg2_sprite_x(unsigned attr, int x, int w) { return attr & 0x800 ? w - 1 - x : x; }
+static inline int tg2_sprite_y(unsigned attr, int y, int h) { return attr & 0x1000 ? h - 1 - y : y; }
+static inline unsigned tg2_sprite_tile(unsigned attr, int x, int y, int height) {
+    return (attr + (x / 8) * (height / 8) + y / 8) & 2047;
+}
+static inline unsigned tg2_sprite_texel(const GVDP *v, unsigned attr, int x, int y, int w, int h) {
+    x = tg2_sprite_x(attr, x, w);
+    y = tg2_sprite_y(attr, y, h);
+    return tg2_tile_texel(v->vram, tg2_sprite_tile(attr, x, y, h), x, y);
+}

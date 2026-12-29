@@ -1,17 +1,10 @@
 /* Extend world planes, windows and HUD elements into widescreen margins. */
 #include "tg2_video_internal.h"
 
-static int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
 unsigned tg2v_pixel(const GVDP *v, unsigned base, int x, int y, unsigned *attr) {
-    int wt = tg2v_tiles(v->reg[16] & 3), ht = tg2v_tiles((v->reg[16] >> 4) & 3);
+    int wt = tg2_plane_tiles(v->reg[16] & 3), ht = tg2_plane_tiles((v->reg[16] >> 4) & 3);
     unsigned a = tg2_word(v->vram, base + (((y >> 3) & (ht - 1)) * wt + ((x >> 3) & (wt - 1))) * 2);
-    unsigned px = x & 7, py = y & 7;
-    if (a & 0x800)
-        px ^= 7;
-    if (a & 0x1000)
-        py ^= 7;
-    unsigned b = v->vram[((a & 2047) * 32 + py * 4 + px / 2) & 65535];
-    unsigned c = px & 1 ? b & 15 : b >> 4;
+    unsigned c = tg2_plane_texel(v, a, x, y);
     *attr = a;
     return c ? ((a >> 9) & 48) | c : 0;
 }
@@ -142,15 +135,13 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             if (!edges || (!marker && side && !tg2v_hud_region(x, side)))
                 side = 0;
             int hud = side != 0;
-            if (attr & 0x1000)
-                sy = sh - 1 - sy;
+            sy = tg2_sprite_y(attr, sy, sh);
             for (int dx = 0; dx < sw; ++dx) {
                 int shift = hud ? (side < 0 ? -origin : right) : 0;
                 int nx = x + dx, ox = origin + nx + shift;
-                int sx = attr & 0x800 ? sw - 1 - dx : dx;
-                unsigned tile = ((attr & 2047) + (sx / 8) * (sh / 8) + sy / 8) & 2047;
-                unsigned data = v->vram[(tile * 32 + (sy & 7) * 4 + (sx & 7) / 2) & 65535];
-                unsigned c = sx & 1 ? data & 15 : data >> 4;
+                int sx = tg2_sprite_x(attr, dx, sw);
+                unsigned tile = tg2_sprite_tile(attr, sx, sy, sh);
+                unsigned c = tg2_tile_texel(v->vram, tile, sx, sy);
                 if (!c || skip_actor)
                     continue;
                 c |= (attr >> 9) & 48;
@@ -256,11 +247,7 @@ static int window_band_edge(const GVDP *v, int line, const uint32_t *native,
         if (!tg2v_window_at(v, line, x)) return 0;
         unsigned attr = tg2_word(v->vram, base + ((line / 8) * 32 + x / 8) * 2);
         if (!(attr & 0x8000)) return 0;
-        unsigned px = x & 7, py = line & 7;
-        if (attr & 0x800) px ^= 7;
-        if (attr & 0x1000) py ^= 7;
-        unsigned data = v->vram[((attr & 2047) * 32 + py * 4 + px / 2) & 65535];
-        unsigned c = px & 1 ? data & 15 : data >> 4;
+        unsigned c = tg2_plane_texel(v, attr, x, line);
         if (!c || genesis_dac_cram_to_argb(v->cram[((attr >> 9) & 48) | c], 0) != native[edge])
             return 0;
     }
