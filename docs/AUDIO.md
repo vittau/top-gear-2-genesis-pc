@@ -209,14 +209,11 @@ virtual chip while BOTH is selected:
 
 | Virtual chip | Receives | Driver | Timer/status reads |
 |---|---|---|---|
-| **A** (canonical) | every write from the **first Z80** (music driver) | the resident music driver, exactly as in MUSIC mode | first Z80 reads: chip A. Its timer B is the music clock (patch 0010's free-running grid). |
+| **A** (canonical) | every write from the **first Z80** (music driver) | the resident music driver, exactly as in MUSIC mode | first Z80 reads: chip A. Its timer B is the music clock (patch 0006's free-running grid). |
 | **B** (second) | every **68K**-origin FM/PSG write **and** every write from the **second Z80** (race SFX PCM image) | 68K SFX engine + the SFX image, exactly as in SOUND EFFECTS mode | 68K and second-Z80 reads: chip B (its own status/timer model). |
 
-Engine changes:
-`patches/segagenesisrecomp/0011-writer-routed-second-sound-chip.patch` (two
-virtual chips) and
-`patches/segagenesisrecomp/0014-second-z80-core-race-sfx-pcm.patch` (the second
-Z80 core for the race SFX image).
+Engine support for both chips and Z80 cores is in
+`patches/segagenesisrecomp/0007-route-independent-sound-writers-and-live-source-gains.patch`.
 
 * `AudioEvent` carries the writer (`AUDIO_ORIGIN_68K`, `AUDIO_ORIGIN_Z80` for the
   music driver, `AUDIO_ORIGIN_Z80_SFX` for the second core); `audio_event_push()`
@@ -255,7 +252,7 @@ Z80 core for the race SFX image).
   samples the stock single chip would; the outputs are summed at unity gain and
   clamped to int16. Measured peaks leave the headroom unused (BOTH peak 10702 of
   32767), so no limiter is applied. **Mix gain: 1.0 for both chips.**
-* BUSREQ keeps halting the Z80 while routing is on. Patch 0011 had released the
+* BUSREQ keeps halting the Z80 while routing is on. An earlier implementation had released the
   music driver from BUSREQ in BOTH; that let the Z80 read the music mailbox while
   the 68K was writing it, so a persisted BOTH silenced the title/menu music.
   Halting is the hardware behaviour and costs the music nothing measurable (the
@@ -272,40 +269,22 @@ below).
 chip's stream through the same mix that feeds the main WAV, for the acceptance
 comparison.
 
-### Race policy hooks (unchanged, still required)
+### Race policy hooks
 
-The cartridge has one policy word, `$FF240E`, and both drivers must run, so the
-host still presents the value each reader expects. BOTH exists only in host
-state; `$FF240E` never leaves `{0,1}` and is only different for the instruction
-that reads it (present/restore on a small stack, re-entrant).
+In BOTH, `tg2_audio_hook()` in `game/tg2_audio_both.c` runs native code
+and returns 1 at these sites. MUSIC and SOUND EFFECTS return 0 here and
+run the stock code. The hooks leave `$FF240E` alone.
 
-| Present site | Stock instruction | Side | Restore site | Effect |
-|---|---|---|---|---|
-| `$006530` | `move.w -$5FFA(a3),d0` | SFX | `$006538` (`bne.s`) | race init uploads SFX state and starts engine sound |
-| `$0048E2` | `move.w -$5FFA(a3),d0` | SFX | `$0048EA` (`bne.s`) | race V-int ticks `$070010` / `$07001C` |
-| `$0250E2` | `tst.w -$5FFA(a3)` | SFX | `$0250E6` (`beq.s`) | SFX command gate opens |
-| `$02511C` | `tst.w -$5FFA(a3)` | SFX | `$025120` (`beq.s`) | second SFX command gate opens |
-| `$02504A` | `tst.w -$5FFA(a3)` | SFX | `$02504E` (`bne.s`) | SFX reset gate opens |
-| `$02529A` | `tst.w -$5FFA(a3)` | SFX | `$02529E` (`bne.s`) | SFX reset gate opens |
-| `$0252CC` | `tst.w -$5FFA(a3)` | SFX | `$0252D0` (`bne.s`) | per-frame engine-SFX update runs |
-| `$025088` | `tst.w -$5FFA(a3)` | music | `$02508C` | music start/refresh gate stays open |
-| `$025200` | `tst.w -$5FFA(a3)` | music | `$025204` (`beq.s`) | race music track start is not skipped |
-| `$02523A` | `tst.w -$5FFA(a3)` | music | `$02523E` (`beq.s`) | music command 6 is not skipped |
-| `$02503A` | `tst.w -$5FFA(a3)` | **music** | `$02503E` | stops the menu music before the race track starts |
+| Site | Native action in BOTH |
+|---|---|
+| `$006530`, `$0048E2` | Initialize race SFX and tick them on V-int outside demos. Resume at `$00654C` and `$00490A`. |
+| `$025032`, `$025078` | Stop both writers, or refresh race music and initialize SFX channels. |
+| `$0250E2`, `$02511C` | Dispatch ordinary and urgent SFX commands with their stock demo, pause and channel or cooldown checks. |
+| `$0251F4`, `$02522E` | Select the course track or finish track 6. |
+| `$025298`, `$0252CC` | Stop SFX alone or gate the engine update. |
 
-`$02503A` is the one site that must see **1**, not 0: it calls the music stop
-(`$024D04`, command `$FF`). Stock SOUND EFFECTS skips it because no music is
-playing; BOTH has the menu music running, so with 0 the stop was skipped and the
-race track command was layered on the old track. That was one of the sources of
-the owner's "sounds repeating".
-
-`$023062` is deliberately **not** hooked (it selects the boot IRQ pair; the race
-scenes are qualified with the stock MUSIC path). `$001FBE/$001FF4` (boot sound
-test) save and force the word on their own stack and are left alone.
-
-`$0700C8` (the race SFX Z80 image upload) is not skipped while BOTH is live: it
-really runs, and every Z80-space access it makes is routed to the second core
-(patch 0014), so the resident music driver keeps its RAM and its reset line.
+In BOTH the stock upload at `$0700C8` targets the second Z80, leaving
+the music driver's RAM and reset line intact. See [Phase D](reviews/phase-d.md).
 
 ### The command ports and the music driver's block table (task 37)
 
@@ -380,13 +359,9 @@ Two consequences worth knowing:
 * It leaves `D0=0` and the stock flags (`Z=1`, `N=V=C=0`, `X` preserved) on
   every exit path, matching the stock leaf's `clr.w d0` return.
 
-`tg2_frame_post()` no longer depends on a button press: it reads the menu
-controller's page index (`$FF2554 == 4`, the RACE SOUND page) every frame and,
-while BOTH is the choice, forces the page value to 1 and repaints the row. The
-page's entry path reloads its value from `$FF240E`, which can only be 0/1, so a
-re-entered page used to redraw "MUSIC" and stay there. Now the page always shows
-the current host choice, whichever route entered it — including after backing
-out to the main menu and re-entering SOUND → RACE SOUND (PNG below).
+On every entry, `$01ED2C` loads the page profile in all modes and writes
+the host choice to `A4+$0C` (BOTH uses 1). At `$0206AE`, `native_both_row()`
+emits row 18 on page 4 for BOTH. Other rows use the stock emitter.
 
 ### Persistence
 
@@ -396,8 +371,8 @@ in `settings.ini` and editable from the launcher Mods page and the in-game
 overlay. `TG2_RACE_SOUND=sfx|music|both` overrides it for automated captures.
 The in-game page updates the option in memory, so the next save writes it.
 
-Guest reset and state load (`tg2_audio_reset`) clear the pending patch and the
-tile cache but **keep** the player's choice.
+`tg2_audio_reset()` clears the upload flag and reapplies routing. A reset
+adopts the player's choice. A mid-race load keeps the active race mode.
 
 ## 6. Why the first implementation did not engage in real play
 
@@ -500,10 +475,7 @@ its shadow attribute table every frame from RAM, so a sprite move does not
 stick; painting across the row's own columns is stable and keeps the palette,
 priority and vertical alignment the game chose.
 
-The stock row is cached the first frame BOTH is painted and written back when
-BOTH is left (BOTH and MUSIC share the page value, so the game does not redraw
-that row by itself), and the cache is re-captured whenever the game rebuilds
-the row.
+BOTH uses ten separate tiles at `$9E00..$9F3F`, leaving MUSIC intact.
 
 ![RACE SOUND page with BOTH selected](images/audio-sound-menu-both.png)
 
@@ -895,9 +867,7 @@ pactl unload-module <id>
   engine sound; see [engine-sound-load.md](reviews/engine-sound-load.md). The
   chip-1 payload is an optional trailer, so states written before 0015 still
   load and keep the behaviour they had.
-* The game does not return to the main menu after a race, so BOTH cannot be
-  re-checked there; the in-game RACE SOUND page repaints from host state on
-  every frame and still shows BOTH.
+* The post-race route does not return to the main menu for a BOTH check.
 * The `BOTH` glyphs are drawn by the port from the menu font's own geometry,
   not from a ROM string (the font is packed; see section 7). B and H are
   composed from the font's own parts because the game never renders those
@@ -1017,7 +987,7 @@ One defect explains both halves of the report. Measured on the same route
 (cold boot -> title screen -> SOUND -> MUSIC TEST -> play), title theme,
 `tools/vgm_compare.py`, 66.8 s of port capture against the rip:
 
-| Quantity | Before patch 0010 | After patch 0010 |
+| Quantity | Before timer fix | After timer fix |
 |---|---|---|
 | timer-B ticks | 3,034 | 3,253 |
 | mean tick interval | **21.252 ms** (47.06/s) | **19.825 ms** (50.44/s) |
@@ -1048,7 +1018,7 @@ budget, was the bug - which is also why the task-18 "design C" decoupled clock
 domain would not have fixed it.
 
 **Fix:** engine patch
-`patches/segagenesisrecomp/0010-ym-timer-b-free-running-phase.patch` - arm the
+`patches/segagenesisrecomp/0006-stabilize-device-drift-and-chip-sample-clocks.patch` - arm the
 deadline only on the 0 -> 1 transition of the load bit. Three lines.
 
 The fix deliberately changes the offline WAV: the music is 7 % faster in the
@@ -1056,7 +1026,7 @@ menus, which is what the owner asked for. Video is untouched - frame 60
 `2A0B972960C5E325`, frame 300 `1131D937D70234FD`, and the miss/floor manifests
 (`dispatch_misses.toml`, `floor_coverage.toml`,
 `interior_label_misses.toml`, `floor_unsafe.toml`) are empty after the run.
-Nothing else in the guest is affected: the patch only changes when the
+Nothing else in the guest is affected: the timer fix only changes when the
 CPU-visible timer-B overflow flag is raised, and this game is the only software
 reading it.
 
@@ -1162,7 +1132,7 @@ never keyed:
   side, so the streamed sample is inaudible, but the driver spends its time in
   the DAC loop, which is where the 4.7 % of 24 ms ticks come from. It is a
   genuine behavioural difference from the rip and the next thing to pin down;
-  it no longer costs tempo because patch 0010 repays the lateness.
+  it no longer costs tempo because patch 0006 repays the lateness.
 
 The `$28`/`$A0` divergences on the title theme (about 1.4 %) are single events
 at the song's start and at the loop seam, where the port's capture begins a few
@@ -1225,7 +1195,7 @@ chips on the audio device clock, in realtime mode only). This is the map the
 implementation would need; it is a feasibility study, not a change: nothing in
 this section is implemented, and the offline deterministic mode stays coupled.
 
-### 10.1 Every 68k <-> Z80 interaction in this game
+### 12.1 Every 68k <-> Z80 interaction in this game
 
 ROM evidence (disassembly in `docs/AUDIO.md` §2 and the driver image above) plus
 the `GENESIS_AUDIO_WRITEDUMP` stream and the `[SND-TRACE]` ring:
@@ -1241,7 +1211,7 @@ the `GENESIS_AUDIO_WRITEDUMP` stream and the `[SND-TRACE]` ring:
 | Z80 vblank IRQ (VDP) | handler `$0038` = `inc ($008C)` only | 60/s, and the count is not the music clock | - |
 | Z80 YM2612 status reads | 4 sites; the sequencer loop `$0BFC` polls status bit 1 (timer B overflow) | once per music tick (~50/s) | - |
 
-### 10.2 What can be answered from a snapshot, and what cannot
+### 12.2 What can be answered from a snapshot, and what cannot
 
 * **Mailbox writes and the status-byte read (68k side).** These are
   "start track N", "stop", "set volume" and one acknowledged handshake. Applying
@@ -1261,7 +1231,7 @@ the `GENESIS_AUDIO_WRITEDUMP` stream and the `[SND-TRACE]` ring:
   absorb the interaction instead. That is the whole point, and it costs the
   music nothing because the measured cost today is 0.25 %.
 
-### 10.3 SFX latency
+### 12.3 SFX latency
 
 A 68k SFX command applied at the next audio-domain boundary adds at most one
 audio block (21 ms at 1024 frames / 48 kHz, 16.7 ms at the frame cadence).
@@ -1269,7 +1239,7 @@ Engine sound and one-shot effects are already mixed a frame ahead of the
 speaker, so this is inside the existing latency budget and under the ~30 ms
 audio/visual sync threshold.
 
-### 10.4 Verdict
+### 12.4 Verdict
 
 No blocking synchronous dependency exists in MUSIC mode, so design C is
 feasible. It is nevertheless a large change: a second scheduler timebase, a
@@ -1281,17 +1251,17 @@ measurements above show the Z80 already receives 99.75 % of its cycles and the
 sequencer clock is the YM2612 timer, not the 68k. It is therefore proposed as a
 follow-up, not as this task's fix.
 
-### 10.5 Why not implement it now
+### 12.5 Why not implement it now
 
 The measurable guest-side defects this task did find are ordinary clock bugs
-(fixed in patches 0008 and 0009), and the real-device wobble is a host-side
+(now in patch 0006), and the real-device wobble is a host-side
 control-loop problem that design C does not address: a decoupled Z80 removes
 starvation, but the speaker still gets the music through the same DRC bridge,
 so the ratio controller is what has to be tempo-stable either way. Landing a
 second timebase and a mailbox first would add save-state risk without fixing
 the symptom the owner reported.
 
-### 9.5 Measurements
+### 12.6 Measurements
 
 Route: the SOUND page selects `RACE SOUND = MUSIC`, then a race is started and
 accelerated - both sides play the *music*, not the engine SFX, which is what the
@@ -1347,7 +1317,7 @@ A guest-side timer-model error of that order is possible and is the next thing
 to pin down (the exact hardware timer-B divisor for `$26=$BE`); it is not
 explained by anything this task fixed.
 
-### 9.6 Reproduce
+### 12.7 Reproduce
 
 ```sh
 # Reference (no window, no host mixer, bit-reproducible):
@@ -1400,11 +1370,8 @@ the same scripts (whole-run WAV MD5):
 The 4:3 Off-mode frame hashes are unchanged: frame 60 `2A0B972960C5E325`,
 frame 300 `1131D937D70234FD`.
 
-Engine patches: `0040-separate-music-sfx-volumes.patch` (writer classification
-and the two faders) and `0042-live-audio-option-toggles.patch` (the gain ramp
-that makes a live move safe, and the input-script `OPTION` directive the probe
-uses). `0041` was withdrawn: it carried the two chip-model options that the
-owner dropped after listening (13.5).
+Engine patch 0007 covers writer classification, the two faders and the
+gain ramp for live changes. The rejected chip options are covered in §13.5.
 
 ### 13.1 Classifying a write by source
 

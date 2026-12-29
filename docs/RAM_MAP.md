@@ -12,7 +12,7 @@ unknown fields remain zero in `game/game.toml` rather than borrowing Sonic data.
 | `$FFF9FE` | 6 bytes | H-int `JMP abs.l` trampoline | Installer `$00205E` |
 | `$FFFA00` | long | Current H-int ROM target | Immediate store `$002066`, then scene installers |
 | `$FF01C6` | word | Interrupt frame counter / VBlank wait handshake | `$002070` clear, `$0020B6` increment, `$002082` wait |
-| `$FF16BE` | word | Attract/demo selection index (0..63) | `$001E58`, `$001E9E..001EAC`, indexes ROM `$01B8E8` |
+| `$FF16BE` | word | Race/attract index 0..63, country = `index >> 2`, slot = `index & 3` | Password loader writes `country << 2` at `$023B54..$023B56`. `$001E5E` copies `$01B8E8[index]` (long) to `$FF241C`. `$0251F4` selects music {1,2,3,6} by slot at `$02522A`. |
 | `$FF241C` | long | Selected attract descriptor pointer | `$001E5E` stores through A3-$5FEC |
 | `$FF9F3C` | buffer | Graphics/decompression working buffer | `$01E816..01E840` |
 | `$FF9F3C` | buffer | In a race: message bank. `long +4` = offset of the tiles; from `+8`, 26 entries of `word pieces, long offset`; a piece is `y.w, size.b, 0, tile.w, x.w`. Same in all 64 races | loader `$0102DC` (D0 = message 1..26, D1 = priority); player state at `$FF18CA + $2A2`; tiles sent to VRAM tile `$1A9` |
@@ -63,7 +63,6 @@ Controller evidence from ROM `$00D7A6..00D872`:
 | `$FF2560` | word | RACE SOUND page value word (`A4+$0C`): 0=SFX, 1=MUSIC | `$01F0D4`; runtime diff at the page |
 | `$FF8622` | struct | 68k PSG SFX engine state base | `$0253EE` loads A4 here; `$070008/$070014` |
 | `$FF862E` | struct | 68k FM SFX engine state base | `$0253EE` loads A4 here; `$070018/$07001C` |
-| `$FF16BE` | word | Race/attract index used to pick music track `{1,2,3,6}` | `$0251F4` masks `&3`, table `$02522A` |
 | `$A00080` | byte | Music driver A command mailbox (Z80 RAM) | Writers `$024CD4/$024D04` |
 | `$A00081` | byte | Music driver A status | `$024D22` |
 | `$A00084` | byte | Music driver A pause/stop flag | `$024D50/$024D64` |
@@ -72,13 +71,9 @@ Controller evidence from ROM `$00D7A6..00D872`:
 | `$A00260` | byte | Race SFX Z80 image command queue counter | `$070160`, `$0701AA/$0701CA` |
 | `$A00000` | code | Z80 reset entry: music driver (`F3 31 F0 1F C3 42`) or race SFX image (`C3 10 04`), never both | Runtime Z80 RAM dump after upload |
 
-The port's `BOTH` choice is host-only state (`[mods.racesound] mode` in
-`settings.ini`, `TG2_RACE_SOUND` for captures); `$FF240E` and `$FF2560` stay
-in their stock `{0,1}` range. Every reader of the word is hooked
-(`docs/AUDIO.md` section 5): SFX-side sites see a temporary `0`, music-side
-sites a temporary `1`, and the cartridge's own value is restored before the
-dependent branch, so an unexpected reader still sees the stock value. The
-setting no longer depends on the word being written by the menu teardown.
+`BOTH` is a host choice. The page uses MUSIC's value 1. Native race
+routines run both drivers without changing `$FF240E` (see
+[AUDIO.md](AUDIO.md#race-policy-hooks)).
 
 Race timing fields verified by raw ROM and per-frame native snapshots
 (see `FRAMERATE.md` for cadence measurements):
@@ -154,7 +149,7 @@ Its required-country word is therefore `$FF260E`, not `$FF2594`.
 | `$FF2570+$2C` | word | Password stage (2 bits), validator rejects `> 2` | `cmpi.w #2,$2c(a0)` at `$0235AA` |
 | `$FF2570+$2E` | word | Money in thousands (10 bits) | `Money $255000` for field 255 |
 | `$FF18CA+$2D4` | word | **Nitro tank**: 1536 at the race start, decrements while the nitro button is held | see below |
-| `$FF18CA+$2D8` | word | Nitro/boost active flag tested by the speed model | `tst.w $38(a4)` at `$00CF7A`, `$00D126` |
+| `$FF18CA+$38` | word | Nitro/boost active flag tested by the speed model | `tst.w $38(a4)` at `$00CF7A`, `$00D126` |
 | `$FF18CA+$34/$36` | words | Boost speed accumulator / decay set by the boost branch | `$00CF80..$00CFAE` |
 | `$FF18FA` | byte | Remapped controls: bit0 LEFT, bit1 RIGHT, bit2 BRAKE, bit3 ACCEL, bit4 **NITRO**, bit5 UP, bit6 DOWN, bit7 START | `$00D80A..$00D872`; measured per button over TCP |
 | `$FF19AE..$FF19BA` | 7 words | Raw-pad bit index per control: `[UP DOWN LEFT RIGHT B A C]` → output bit | default TYPE 1 is `[5,6,0,1,3,2,4]` |
@@ -221,7 +216,6 @@ reports the run-up separately from the four timed laps.
 
 | Address | Size | Meaning | Evidence |
 |---|---|---|---|
-| `$FF16BE` | word | Selected race index, `country == index >> 2` and `slot == index & 3`, 0..63 | password loader writes `country << 2` at `$023B54`; the top-level loop copies `table[$01B8E8 + index*4]` to `$FF241C` at `$001E5E`; writing the word on the game-setup screen makes the next RACE load the chosen slot (all 19 later slots qualified) |
 | `$FF241C` | long | Descriptor pointer of the selected race (ROM `$01B8E8 + index*4`) | `$001E5E`; the scene reads the record's laps/length from here |
 | `$0065F2` | code | Race per-frame loop: `tst.b $FF2424` picture-ready wait after each `bsr $0067B6` frame build | host-snapshot boundary (task 25); also the `$65EE` call site |
 | `$001EBF6` | code | Main-menu per-frame loop top: draw page (`bsr $001F258`), wait on `$FF01C6`, read pads, handle input, loop | `$01EC46 tst.w d0; beq $01EBF6`; quickstate boundary |
