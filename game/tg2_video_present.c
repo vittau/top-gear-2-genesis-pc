@@ -439,8 +439,10 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
         put_word(row_vdp->vram, sprite_undo_addr[i], sprite_undo_y[i]);
         put_word(row_vdp->vram, sprite_undo_addr[i] + 6, sprite_undo_x[i]);
     }
+#ifdef GEN_ENABLE_TRACE
     /* Endpoint snapshots must read as real pictures in the audit export. */
     unsigned image_vsram = row_vdp->vsram[1];
+#endif
     row_vdp->vsram[1] = vsram_saved;
 #ifdef GEN_ENABLE_TRACE
     audit_row(line, a, b, row_vdp, (int)hs, image_vsram);

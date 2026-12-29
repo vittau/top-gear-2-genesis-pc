@@ -50,11 +50,40 @@ file(RELATIVE_PATH TG2_ROM_REL "${CMAKE_SOURCE_DIR}/game" "${TG2_ROM}")
 genesisrecomp_add_generated_sources(GENERATED tg2 "${CMAKE_SOURCE_DIR}/game" "${TG2_ROM_REL}"
     REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}")
 genesisrecomp_runner_sources(RUNNER TRACE "${GEN_ENABLE_TRACE}" REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}")
-add_executable(TG2Recomp ${RUNNER} ${GENERATED} game/tg2_spec.c game/tg2_video.c
-    game/tg2_video_canvas.c game/tg2_video_scene.c game/tg2_video_world.c
-    game/tg2_sky.c game/tg2_video_raster.c game/tg2_video_present.c game/tg2_video_debug.c
-    game/tg2_highres.c game/tg2_road_fit.c game/tg2_road_phase.c game/tg2_actors.c game/tg2_hud.c game/tg2_effects.c game/tg2_cars.c game/tg2_vector.c game/tg2_spin.c game/tg2_roll.c game/tg2_jump.c game/tg2_objects.c game/tg2_message.c game/tg2_plants.c game/tg2_options.c game/tg2_audio_both.c game/tg2_controls.c
-    game/tg2_cheats.c)
+set(TG2_GAME_SOURCES
+    game/tg2_spec.c
+    game/tg2_video.c
+    game/tg2_video_canvas.c
+    game/tg2_video_scene.c
+    game/tg2_video_world.c
+    game/tg2_sky.c
+    game/tg2_video_raster.c
+    game/tg2_video_present.c
+    game/tg2_video_debug.c
+    game/tg2_highres.c
+    game/tg2_road_fit.c
+    game/tg2_road_phase.c
+    game/tg2_actors.c
+    game/tg2_hud.c
+    game/tg2_effects.c
+    game/tg2_cars.c
+    game/tg2_vector.c
+    game/tg2_spin.c
+    game/tg2_roll.c
+    game/tg2_jump.c
+    game/tg2_objects.c
+    game/tg2_message.c
+    game/tg2_plants.c
+    game/tg2_options.c
+    game/tg2_audio_both.c
+    game/tg2_controls.c
+    game/tg2_cheats.c
+)
+add_executable(TG2Recomp ${RUNNER} ${GENERATED} ${TG2_GAME_SOURCES})
+if(NOT MSVC AND NOT CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"
+   AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    set_property(SOURCE ${TG2_GAME_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra -Wshadow)
+endif()
 add_dependencies(TG2Recomp ${GENERATED_TARGET})
 # Embed the approved small icon from the checked-in ICO. Only the Python
 # standard library is needed for builds; Pillow is artwork tooling only.

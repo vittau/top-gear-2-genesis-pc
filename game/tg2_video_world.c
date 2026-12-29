@@ -236,8 +236,9 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
  * authored panorama detail that must keep its ordinary continuation. */
 int tg2v_window_at(const GVDP *v, int line, int x) {
     unsigned wx = v->reg[17], wy = v->reg[18];
-    return ((wy & 128) ? line >= (wy & 31) * 8 : line < (wy & 31) * 8) ||
-           ((wx & 128) ? x >= (wx & 31) * 16 : x < (wx & 31) * 16);
+    unsigned row = (unsigned)line, column = (unsigned)x;
+    return ((wy & 128) ? row >= (wy & 31) * 8 : row < (wy & 31) * 8) ||
+           ((wx & 128) ? column >= (wx & 31) * 16 : column < (wx & 31) * 16);
 }
 static int edge_solid(const uint32_t *native, int nw, int side) {
     int edge = side ? nw - 1 : 0, step = side ? -1 : 1;

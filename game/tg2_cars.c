@@ -393,7 +393,7 @@ const Tg2CarArt *tg2_dust_vector(const unsigned char *texels) {
     for (int i = 0; i < 3; ++i) if (k_smoke[i].hash == hash) smoke = i;
     int specks = colours == 1u << BLACK || colours == 1u << WHITE || colours == 1u << SPARK;
     if ((smoke < 0 && !specks) || count == KEPT) return NULL;
-    Art a = {calloc((size_t)N * Q, (size_t)N * Q), N, N, NULL};
+    Art a = {calloc((size_t)N * Q, (size_t)N * Q), N, N, NULL, NULL};
     if (!a.samples) return NULL;
     for (int layer = 0; layer < 2 && smoke >= 0; ++layer)
         for (int i = 0; i < k_smoke[smoke].count; ++i) {
