@@ -69,14 +69,14 @@ extern int tg2v_reference_pass;
 #endif
 extern unsigned short *tg2v_actor_front;
 void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
-                              uint32_t *out,GVDPRasterRow *free_row,unsigned short *tg2v_owners);
+                              uint32_t *out,GVDPRasterRow *free_row,unsigned short *owners);
 extern unsigned char *tg2v_actor_occluder;
 extern unsigned long long tg2v_actor_rows, tg2v_actor_row_mismatches;
 void tg2v_audit_margins(const GVDP *v, int line, const uint32_t *native,
                           int nw, const uint32_t *out, int w);
 extern int tg2v_synthesizing, tg2v_audit_race_frame;
 int tg2v_canvas_scale(void);
-int tg2v_compose_presented(uint32_t *pixels, int stride, int tg2v_width,
+int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
                              int native_w, int native_h);
 int tg2v_configure(const char *s);
 extern int tg2v_crop_bottom_ok;
@@ -131,8 +131,8 @@ void tg2v_select_scene(const GVDP *v);
 /* 60 fps: hand the farther endpoint to the effects painter. */
 void tg2v_blend_effects(void);
 extern const Scene *tg2v_shown;
-int tg2v_tg2_video_get_hide_overscan(void);
-int tg2v_tg2_video_get_hud_mode(void);
+int tg2v_get_hide_overscan(void);
+int tg2v_get_hud_mode(void);
 int tg2v_tiles(int n);
 extern Tg2VideoTopRow tg2v_top_rows[8];
 unsigned tg2v_weather_pixel(const GVDP *v, int line, int nx,

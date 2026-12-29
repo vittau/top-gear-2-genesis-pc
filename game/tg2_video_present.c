@@ -1,4 +1,4 @@
-/* TG2 video: present (pure extraction from tg2_video.c). */
+/* Interpolate race pictures and compose the final presentation. */
 #include "tg2_video_internal.h"
 
 /* Completed pictures are immutable host snapshots. The guest still executes
@@ -65,8 +65,8 @@ static void audit_begin(void) {
 #endif
 unsigned tg2v_hscroll(const GVDP *v, int line, int plane) {
     unsigned base = (v->reg[13] & 63) << 10;
-    int tg2v_mode = v->reg[11] & 3;
-    int y = tg2v_mode == 0 ? 0 : tg2v_mode == 2 ? line & ~7 : line;
+    int mode = v->reg[11] & 3;
+    int y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
     return tg2_word(v->vram, base + y * 4 + plane * 2) & 1023;
 }
 #ifdef GEN_ENABLE_TRACE
@@ -355,7 +355,7 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
      * the two edits below. Copying the complete VDP state per presented
      * scanline cost ~66 KiB x 224 = 14.8 MiB of memory traffic every frame at
      * 60 fps (and evicted the very VRAM the renderer then reads); the undo
-     * log is at most 64 sprite entries plus one scroll tg2_word. */
+     * log is at most 64 sprite entries plus one scroll word. */
     GVDP *row_vdp = (GVDP *)source;
     /* Task 45: the stripe phase is the row's choice between the two members
      * of an authored template pair (identical art and width, other palette
@@ -451,10 +451,10 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
  * qualified single-player race picture with the scale above 1 is composited
  * taller; menus, 2P split-screen and interlaced pictures (native_h 448) keep
  * the machine's own picture and height. */
-int tg2v_compose_presented(uint32_t *pixels, int stride, int tg2v_width,
+int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
                              int native_w, int native_h) {
     if (pixels && native_h == 224 && (!tg2v_last_frame_race || tg2_highres_scale() <= 1))
-        tg2_sky_paint(pixels, stride, tg2v_width, 1,
+        tg2_sky_paint(pixels, stride, width, 1,
             tg2v_hide_overscan && tg2v_crop_top_rows == CROP_TOP ? CROP_TOP : 0);
     if (!pixels || native_h != 224 || !tg2v_last_frame_race)
         return 0;
@@ -464,11 +464,11 @@ int tg2v_compose_presented(uint32_t *pixels, int stride, int tg2v_width,
     /* A wider canvas is asked for one frame late (see canvas_scale); never
      * paint into a canvas that cannot hold the Nth picture. A native-width
      * canvas (widescreen off) is always wide enough. */
-    if (tg2v_width > native_w && tg2v_width < native_w * scale)
+    if (width > native_w && width < native_w * scale)
         return 0;
-    int crop = tg2v_tg2_video_get_hide_overscan() && tg2v_crop_race_ok && tg2v_crop_bottom_ok &&
-               tg2v_crop_top_rows == CROP_TOP && tg2v_width >= 256;
-    return tg2_highres_build(tg2v_present_frame, pixels, stride, tg2v_width, native_w,
+    int crop = tg2v_get_hide_overscan() && tg2v_crop_race_ok && tg2v_crop_bottom_ok &&
+               tg2v_crop_top_rows == CROP_TOP && width >= 256;
+    return tg2_highres_build(tg2v_present_frame, pixels, stride, width, native_w,
                              native_h, crop ? CROP_TOP : 0,
                              crop ? native_h - CROP_BOTTOM : native_h);
 }
@@ -479,14 +479,14 @@ int tg2v_compose_presented(uint32_t *pixels, int stride, int tg2v_width,
  * picture drops the same bands at its own height (8N top, 16N bottom). */
 int tg2v_present_window(int native_w, int native_h, int *first, int *last) {
     int factor = native_h > 0 && native_h % 224 == 0 ? native_h / 224 : 0;
-    int crop = factor > 0 && tg2v_tg2_video_get_hide_overscan() && tg2v_crop_race_ok &&
+    int crop = factor > 0 && tg2v_get_hide_overscan() && tg2v_crop_race_ok &&
                tg2v_crop_bottom_ok && tg2v_crop_top_rows == CROP_TOP && native_w >= 256;
     tg2v_presented_cropped = crop;
     if (crop) {
         *first = CROP_TOP * factor;
         *last = native_h - CROP_BOTTOM * factor;
         ++tg2v_crop_frames;
-    } else if (tg2v_tg2_video_get_hide_overscan() && tg2v_crop_race_ok) {
+    } else if (tg2v_get_hide_overscan() && tg2v_crop_race_ok) {
         /* The crop was wanted but this picture draws into a band. */
         ++tg2v_crop_withheld;
     }

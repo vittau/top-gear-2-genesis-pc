@@ -1,4 +1,4 @@
-/* TG2 video: world (pure extraction from tg2_video.c). */
+/* Extend world planes, windows and HUD elements into widescreen margins. */
 #include "tg2_video_internal.h"
 
 int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
@@ -66,7 +66,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                     uint32_t *out, int w) {
     /* Edges moves the instruments. At N x their recognised tiles are also
      * lifted off the native picture and redrawn as vectors (tg2_hud.c). */
-    int edges = tg2v_tg2_video_get_hud_mode() && w > nw;
+    int edges = tg2v_get_hud_mode() && w > nw;
     int vector = tg2_highres_scale() > 1 && !tg2v_reference_pass && tg2v_actor_front && tg2_hud_active();
     if ((!edges && !vector) || nw != 256)
         return;

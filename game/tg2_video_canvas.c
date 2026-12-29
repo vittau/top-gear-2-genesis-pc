@@ -1,4 +1,4 @@
-/* TG2 video: canvas (pure extraction from tg2_video.c). */
+/* Configure the widescreen canvas, HUD placement and overscan options. */
 #include "tg2_video_internal.h"
 
 int tg2v_mode;
@@ -32,10 +32,10 @@ void tg2v_presentation_clear(void);
  * window-plane colour artefacts documented in docs/WIDESCREEN.md. */
 int tg2v_hide_overscan = 1;
 void tg2_video_set_hide_overscan(int on) { tg2v_hide_overscan = on != 0; }
-int tg2v_tg2_video_get_hide_overscan(void) { return tg2v_hide_overscan; }
+int tg2v_get_hide_overscan(void) { return tg2v_hide_overscan; }
 int tg2v_hud_edges;
 void tg2_video_set_hud_mode(int edges) { tg2v_hud_edges = edges != 0; }
-int tg2v_tg2_video_get_hud_mode(void) { return tg2v_hud_edges; }
+int tg2v_get_hud_mode(void) { return tg2v_hud_edges; }
 /* The race picture only uses native lines 8..207. Rows 0..7 are the window
  * band a CRT hid in overscan and rows 208..223 are the bare backdrop, so with
  * Hide overscan on those bands are cropped from the presented picture instead
@@ -79,7 +79,7 @@ int tg2v_enabled(void) { return tg2v_mode != 0; }
 /* Ownership is independent of the viewport: Hide overscan must also reach a
  * stock 4:3 frame, whose width stays native. */
 int tg2v_renderer_enabled(void) {
-    return tg2v_mode != 0 || tg2v_race60 || tg2v_tg2_video_get_hide_overscan() || tg2_sky_enabled();
+    return tg2v_mode != 0 || tg2v_race60 || tg2v_get_hide_overscan() || tg2_sky_enabled();
 }
 static int cropped_height(int nh) {
     return tg2v_presented_cropped && nh > CROP_BANDS ? nh - CROP_BANDS : nh;
