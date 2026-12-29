@@ -338,7 +338,7 @@ int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
 /* Pieces the guest drew that stay native, by kind, since start. */
 static unsigned left_native[256];
 unsigned tg2_actors_left_native(unsigned kind) { return left_native[kind & 255]; }
-int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
+int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index, int wrap) {
     evidence_hook(0xB584);
     unsigned record = g_cpu.A[1] & 0xFFFFFF, kind = tg2_ram16(0x187C) & 255;
     unsigned marker = tg2_ram16(0x1878);
@@ -400,7 +400,7 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
             tg2_mem16(scales + 2*r) + (tg2_mem16(scales + 2*r + 2) - (double)tg2_mem16(scales + 2*r)) *
             (near - r) : a.scale;
     }
-    a.gx = (int16_t)g_cpu.D[1] + 128;
+    a.gx = (short)((int16_t)g_cpu.D[1] + 128 + wrap);
     a.gy = (int16_t)g_cpu.D[2] + (int16_t)tg2_ram16(0x2452) - 128;
     a.x = a.gx + (pending.d1 >> 16) / 65536.0;
     double y = (int16_t)pending.d2 + (path == 1 ? (pending.d2 >> 16) / 65536.0 : 0);

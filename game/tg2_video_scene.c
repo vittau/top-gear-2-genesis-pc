@@ -16,11 +16,20 @@ static unsigned object_place;
 static void object_begin(void) {
     object_open = (tg2_word(g_ram, 0x187C) & 255) != 0;
     object_first = -1;
-    object_lateral = (int16_t)g_cpu.D[1];
     /* $A094..$A0AA puts the entries at camera * 16 + depth (16.16 rows),
      * always a multiple of four rows. $FF17F4 is the camera in use; it keeps
      * growing from lap to lap. */
     object_place = ((tg2_mem32(0xFF17F4) << 4) + (g_cpu.D[0] << 16) + (g_cpu.D[2] & 65535)) >> 18;
+}
+/* The far path of the projection ($B496..$B4D4) works in 16 bits. In a tight
+ * bend the road centre saturates and the distance from it overflows, which
+ * lands the object on the other side: beside the native 256 pixels, but well
+ * inside a wide margin. This is how far the game's X is from the full sum. */
+static int object_wrap;
+static int projection_wrap(void) {
+    int centre = (int16_t)tg2_word(g_ram, 0x1254 + 4 * (g_cpu.D[0] & 65535));
+    int from_centre = (object_lateral - (int16_t)tg2_word(g_ram, 0x17F2)) * 4 - centre * 2;
+    return (int)(((int64_t)from_centre * (int16_t)g_cpu.D[4]) >> 16) - (int16_t)g_cpu.D[1];
 }
 static int object_part(void) {
     if (!object_open || building.part_count == MAX_PARTS) return -1;
@@ -28,7 +37,7 @@ static int object_part(void) {
     ScenePart *part = &building.parts[index];
     if (object_first < 0) object_first = index;
     *part = (ScenePart){.place = object_place, .record = g_cpu.A[1] & 0xFFFFFF,
-        .x = (short)((int16_t)g_cpu.D[1] + 128),
+        .x = (short)((int16_t)g_cpu.D[1] + 128 + object_wrap),
         .y = (short)((int16_t)g_cpu.D[2] + (int16_t)tg2_word(g_ram, 0x2452) - 128),
         .first = (short)object_first, .lateral = (short)object_lateral, .kind = tg2_word(g_ram, 0x187C) & 255,
         .model = g_cpu.D[7] & 255};
@@ -49,23 +58,25 @@ void tg2_video_reset(void) {
 #endif
     memset(&building, 0, sizeof building);
     memset(history, 0, sizeof history);
-    tg2v_shown = NULL; current_actor=current_part=-1; object_open=0;
+    tg2v_shown = NULL; current_actor=current_part=-1; object_open=object_wrap=0;
     tg2v_serial = tg2v_overflow = tg2v_matched_pieces = tg2v_margin_pieces = 0;
     tg2v_crop_race_ok = tg2v_crop_top_rows = tg2v_crop_bottom_ok = tg2v_presented_cropped = 0;
     tg2v_crop_frames = tg2v_crop_withheld = 0;
 }
 int tg2_video_hook(uint32_t pc) {
     int actors = tg2_actors_active();
+    if (pc == 0xB314) { object_lateral = (int16_t)g_cpu.D[1]; object_wrap = 0; }
+    else if (pc == 0xB4D6) object_wrap = projection_wrap();
     if (pc == 0xB314 || pc == 0xB42E || pc == 0xB4D6) {
         if (actors || tg2_actors_logging()) tg2_actors_latch(pc);
     } else if (pc == 0xB584) {
         current_actor = (actors || tg2_actors_logging()) ?
-            tg2_actors_object(actors ? &building.actors : NULL, building.count) : -1;
+            tg2_actors_object(actors ? &building.actors : NULL, building.count, object_wrap) : -1;
     } else if (pc == 0xB5FA && tg2_actors_logging()) tg2_actors_log_header();
     if (!tg2v_renderer_enabled())
         return 0;
 #ifdef GEN_ENABLE_TRACE
-    tg2v_pairs_projection(pc);
+    tg2v_pairs_projection(pc, object_wrap);
 #endif
     if (pc == 0xB314) {
         object_begin();
@@ -117,7 +128,7 @@ int tg2_video_hook(uint32_t pc) {
         unsigned count = g_cpu.D[7] & 65535;
         if (count > 128)
             return 0;
-        int x = (int16_t)g_cpu.D[1], y = (int16_t)g_cpu.D[2] - (int16_t)tg2_mem16(header);
+        int x = (int16_t)g_cpu.D[1] + object_wrap, y = (int16_t)g_cpu.D[2] - (int16_t)tg2_mem16(header);
         unsigned attr = tg2_mem16(header + 2) | (g_cpu.D[5] & 65535);
         if (tg2_word(g_ram, 0x1878) != 0xFD66)
             x += (tg2_mem16(header + 2) & 0x800) ? (int16_t)g_cpu.D[6] : -(int16_t)g_cpu.D[6];

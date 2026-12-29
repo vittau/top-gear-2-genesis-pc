@@ -150,7 +150,7 @@ void tg2v_select_scene(const GVDP *v);
  * drawn sprite of a synthesized picture came from, against its own object. */
 #ifdef GEN_ENABLE_TRACE
 const Scene *tg2v_scene_history(void);
-void tg2v_pairs_projection(uint32_t pc);
+void tg2v_pairs_projection(uint32_t pc, int wrap);
 void tg2v_pairs_capture(const GVDP *v, const Picture *p, const Scene *scenes);
 void tg2v_pairs_row(const Picture *p, int line);
 void tg2v_pairs_pieces(const Scene *mixed, int nearer_b);

@@ -64,8 +64,9 @@ int tg2_actors_logging(void);
 void tg2_actors_latch(uint32_t pc);
 void tg2_actors_begin(Tg2ActorSet *set);
 /* Returns the new actor's index, or -1 when the object stays native. `set`
- * may be NULL (evidence log only). */
-int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index);
+ * may be NULL (evidence log only). `wrap` corrects a projected X that left
+ * the game's 16 bits (tg2_video_scene.c). */
+int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index, int wrap);
 void tg2_actors_log_header(void);
 void tg2_actors_frame(uint64_t frame);
 void tg2_actors_reset(void);

@@ -26,7 +26,7 @@ static FILE *pair_log(void) {
 /* $B49A..$B4D2 multiplies 16-bit distances from the road centre; $B3D8..$B3F6
  * saturates them. Compare both with the same sum in full precision. */
 static struct { int lateral, fraction; } projection;
-void tg2v_pairs_projection(uint32_t pc) {
+void tg2v_pairs_projection(uint32_t pc, int wrap) {
     FILE *f = pair_log();
     if (!f) return;
     if (pc == 0xB314) {
@@ -39,7 +39,7 @@ void tg2v_pairs_projection(uint32_t pc) {
             centre += ((int16_t)tg2_word(g_ram, at + 8) - centre) * projection.fraction / 65536.0;
         double scale4 = pc == 0xB42E ? (int16_t)g_cpu.D[4] : tg2_word(g_ram, 0x17E0) * 4.0;
         double x = ((projection.lateral - (int16_t)tg2_word(g_ram, 0x17F2)) * 4.0 - centre * 2) * scale4 / 65536;
-        int guest = (int16_t)g_cpu.D[1];
+        int guest = (int16_t)g_cpu.D[1] + wrap;
         if (fabs(x - guest) >= 3)
             fprintf(f, "X,%llu,%02X,%u,%d,%.0f,%d,%d,%.1f\n", (unsigned long long)tg2v_present_frame,
                     tg2_word(g_ram, 0x187C) & 255, row, projection.lateral, centre,
