@@ -21,11 +21,11 @@ extern "C" {
 
 struct RecompRuntimeUiItem;
 
-/* Sampled every frame by GameSpec.on_frame_pre. `race_live` is
- * tg2_race_tick_active(): applying is refused while a race is running. */
+/* Sample tg2_race_in_progress() every frame. APPLY arms the next load
+ * and also writes immediately outside a race. */
 void tg2_cheats_frame_pre(int race_live);
 
-/* Pre-instruction hook at $001E58 (declared in game.toml): installs a pending
+/* Pre-instruction hooks at $001E58 and $001F1C install a pending
  * cheat immediately before the guest reads the race index. Returns 1 when the
  * stock instruction must be replaced, which is never the case here. */
 int tg2_cheats_hook(uint32_t pc);
