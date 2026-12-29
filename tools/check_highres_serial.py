@@ -11,6 +11,21 @@ SOURCE = r'''
 #include "app_config.h"
 #include "video/genesis_vdp.h"
 #include "tg2_highres.h"
+#include "tg2_actors.h"
+#include "tg2_effects.h"
+#include "tg2_hud.h"
+#include "tg2_sky.h"
+/* The builder's other halves: this test only captures rows. */
+void tg2_actors_paint(const Tg2ActorCanvas *c, int player) { (void)c; (void)player; }
+void tg2_actors_paint_messages(const Tg2ActorCanvas *c) { (void)c; }
+void tg2_effects_paint(const Tg2ActorCanvas *c) { (void)c; }
+void tg2_hud_paint(const Tg2ActorCanvas *c) { (void)c; }
+int tg2_frame_overdue(void) { return 0; }
+int tg2_sky_enabled(void) { return 0; }
+int tg2_sky_pixel(int line, int x) { (void)line; (void)x; return 0; }
+void tg2_sky_paint(uint32_t *p, int stride, int width, int scale, int first) {
+    (void)p; (void)stride; (void)width; (void)scale; (void)first;
+}
 AppConfig g_app_config;
 static GVDP vdp;
 int main(void) {
@@ -37,7 +52,9 @@ with tempfile.TemporaryDirectory(prefix='tg2-serial-') as temp:
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O1',
                     '-I' + str(ROOT / 'game'),
                     '-I' + str(ROOT / 'segagenesisrecomp/runner'),
+                    '-I' + str(ROOT / 'segagenesisrecomp/runner/include'),
                     str(path / 'serial.c'), str(ROOT / 'game/tg2_highres.c'),
+                    str(ROOT / 'game/tg2_road_fit.c'),
                     '-lm', '-o', str(path / 'serial')], check=True)
     env = dict(os.environ)
     env.pop('TG2_HIGHRES_SCALE', None)
