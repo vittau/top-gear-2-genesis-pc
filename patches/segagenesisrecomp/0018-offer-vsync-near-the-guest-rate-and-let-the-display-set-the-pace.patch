@@ -1,6 +1,6 @@
-From 13f83779690d3c1c8e5bfd774847f4144861dd75 Mon Sep 17 00:00:00 2001
+From adb7f09edb3d5c6b5df803517445bf5a18f7d383 Mon Sep 17 00:00:00 2001
 From: Vitor Machado <2932830+vittau@users.noreply.github.com>
-Date: Tue, 29 Dec 2026 18:22:01 -0300
+Date: Tue, 29 Dec 2026 19:07:56 -0300
 Subject: [PATCH] Offer VSync near the guest rate and let the display set the
  pace
 
@@ -14,27 +14,12 @@ speed the game up.
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
- cmake/GenesisRecompRunner.cmake |  3 +++
- runner/app_config.c             |  3 +++
- runner/app_config.h             |  1 +
- runner/frame_pacer.h            | 35 ++++++++++++++++++++++++++
- runner/main.c                   | 44 ++++++++++++++++++++++++++++++---
- 5 files changed, 82 insertions(+), 4 deletions(-)
+ runner/app_config.c  |  3 +++
+ runner/app_config.h  |  1 +
+ runner/frame_pacer.h | 12 ++++++++++++
+ runner/main.c        | 26 ++++++++++++++++++++++----
+ 4 files changed, 38 insertions(+), 4 deletions(-)
 
-diff --git a/cmake/GenesisRecompRunner.cmake b/cmake/GenesisRecompRunner.cmake
-index c4939e8..90d0500 100644
---- a/cmake/GenesisRecompRunner.cmake
-+++ b/cmake/GenesisRecompRunner.cmake
-@@ -155,6 +155,9 @@ function(genesisrecomp_runner_target target)
-     endif()
-     set_property(TARGET ${target} PROPERTY GENESIS_RUNNER_REQUIREMENTS ON)
-     target_link_libraries(${target} PRIVATE retcomm_rbengine)
-+    if(APPLE)
-+        target_link_libraries(${target} PRIVATE objc) # Metal layer queue (main.c)
-+    endif()
-     _genesisrecomp_build_info(${target})
-     # The game fiber's context switch (runner/fiber_compat.c, minicoro)
-     # replaces the stack pointer without a shadow-stack switch, so the image
 diff --git a/runner/app_config.c b/runner/app_config.c
 index 652f770..9c9604c 100644
 --- a/runner/app_config.c
@@ -76,109 +61,41 @@ index 1361b95..fb0626b 100644
      int volume;             /* 0..100 */
      int audio_freq;         /* requested host-device rate, Hz */
 diff --git a/runner/frame_pacer.h b/runner/frame_pacer.h
-index 10388bd..1f0f770 100644
+index 10388bd..cd9b14f 100644
 --- a/runner/frame_pacer.h
 +++ b/runner/frame_pacer.h
-@@ -13,6 +13,7 @@ typedef struct FramePacer {
-     uint64_t phase;
-     uint32_t phase_step, phase_den;
-     int active;
-+    int early; /* frame_pacer_follow: half periods it may still gain */
- } FramePacer;
- 
- static inline void frame_pacer_init(FramePacer *p, uint64_t frequency, double fps)
-@@ -63,6 +64,7 @@ static inline void frame_pacer_resync(FramePacer *p, uint64_t now)
-     p->remainder = 0.0;
-     p->phase = 0;
-     p->active = 1;
-+    p->early = 4;
- }
- 
- static inline uint64_t frame_pacer_deadline(FramePacer *p, uint64_t now)
-@@ -105,6 +107,39 @@ static inline double frame_pacer_resync_us(void)
+@@ -105,6 +105,18 @@ static inline double frame_pacer_resync_us(void)
      return (double)FRAME_PACER_RESYNC_US;
  }
  
-+/* Display-paced mode: a synchronized present sets the rate and the deadline
-+ * is only a speed limit, a quarter period after the previous vblank. That
-+ * leaves the present room to block, and still marks the next frame overdue
-+ * when a present came back a whole refresh late.
-+ *
-+ * Give the pacer a period slightly shorter than the refresh, so an inexact
-+ * refresh rate cannot hold a present back, and report every present here.
-+ * Only a present that really blocked says where the vblank is; without one
-+ * the period alone limits the speed. A cadence starts with an empty present
-+ * queue, which does not block: a few half periods fill it, once.
-+ * active == 2 means the phase is known. */
++/* While synchronized presents set the rate, the pacer is only a speed limit.
++ * Its period is slightly shorter than the refresh, and each present that had to
++ * wait for the display moves the schedule a little later. Otherwise the
++ * difference would pile up as lateness and cost pictures. A real delay is much
++ * larger than one step, so the caller still repays it. */
 +#define FRAME_PACER_DISPLAY_HEADROOM (1.0 + 1.0 / 512.0)
 +
-+static inline void frame_pacer_follow(FramePacer *p, uint64_t begin, uint64_t end)
++static inline void frame_pacer_presented(FramePacer *p, uint64_t blocked)
 +{
-+    if (!p->active) return;
-+    if (end - begin < p->period / 8) {
-+        if (p->active == 1 && p->early > 0) { --p->early; p->next -= p->period / 2; }
-+        return;
-+    }
-+    /* Whole periods are lateness, kept for the caller to repay. */
-+    double error = (double)(int64_t)(end - p->next) / (double)p->period - 0.75;
-+    while (error >= 0.25) error -= 1.0;
-+    while (error < -0.75) error += 1.0;
-+    if (p->active == 2) {
-+        if (error <= 0.0) return; /* the short period closes this side */
-+        error /= 8.0;
-+        if (error > 1.0 / 64.0) error = 1.0 / 64.0;
-+    }
-+    p->next += (uint64_t)(int64_t)(error * (double)p->period);
-+    p->active = 2;
++    if (p->active && blocked > p->period / 16) p->next += p->period / 64;
 +}
 +
  /* A second clock enumerates display deadlines inside each guest interval.
   * Never round display/guest to an integer: 144 Hz needs alternating two/three
   * presentations per NTSC tick. This clock cannot advance the simulation. */
 diff --git a/runner/main.c b/runner/main.c
-index f3b20d2..f50dfd8 100644
+index f3b20d2..e2b55f9 100644
 --- a/runner/main.c
 +++ b/runner/main.c
-@@ -34,6 +34,9 @@
- #include "backend_decls.h"   /* own decls â€” native builds have no clownmdemu paths */
- #include "genesis_clocks.h"
- #include "frame_pacer.h"
-+#ifdef __APPLE__
-+#include <objc/message.h>
-+#endif
- #include "audio/mixer.h"
- #include "host_wait.h"
- #include "host_stream.h"
-@@ -62,6 +65,20 @@ static char s_exe_dir[512] = "";
- static int s_frame_overdue;
- int genesis_frame_overdue(void) { return s_frame_overdue; }
- static int s_rate_lock_logged;
-+/* Metal queues three pictures before a synchronized present blocks: two frames
-+ * of delay and no vblank for the pacer to follow. With two, each present waits
-+ * for the display. Other backends need nothing here. */
-+static void display_paced_queue(SDL_Renderer *renderer, int paced)
-+{
-+#ifdef __APPLE__
-+    void *layer = SDL_RenderGetMetalLayer(renderer);
-+    if (layer)
-+        ((void (*)(void *, SEL, unsigned long))objc_msgSend)(layer,
-+            sel_registerName("setMaximumDrawableCount:"), paced ? 2ul : 3ul);
-+#else
-+    (void)renderer; (void)paced;
-+#endif
-+}
- 
- static char s_data_dir[512] = "";
- /* s_data_dir is a separate cartridge library: search it and import picks. */
-@@ -332,6 +349,7 @@ static const RecompRuntimeUiItem s_audio_filter_item={"audio.bypass_filter","Aud
+@@ -332,6 +332,7 @@ static const RecompRuntimeUiItem s_audio_filter_item={"audio.bypass_filter","Aud
   * it on here (or in the launcher's Mods page) before reproducing a problem on
   * the next launch; nothing is recorded while it stays off. */
  static const RecompRuntimeUiItem s_diagnostics_item={"mods.diagnostics.enabled","Mods","Diagnostics (bug report)","Records a replay of this session under logs/ for a bug report. Off for normal play. On takes effect next launch: turn it on, restart, reproduce the problem, then attach the logs folder.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
-+static const RecompRuntimeUiItem s_vsync_item={"video.vsync","Video","V-SYNC","Removes screen tearing but may add a little input delay.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
++static const RecompRuntimeUiItem s_vsync_item={"video.vsync","Video","V-SYNC","Removes screen tearing but can add about two frames of input delay.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
  static const char *const s_mod_aspects[]={"Adaptive","16:9","21:9","32:9"};
  static const int s_hd_scales[]={1,2,4,8,16,32,64};
  static const char *const s_hd_labels[]={"Native","2x","4x","8x","16x","32x","64x"};
-@@ -388,6 +406,7 @@ static int runtime_ui_get(void *p, const RecompRuntimeUiItem *i, int *out) {
+@@ -388,6 +389,7 @@ static int runtime_ui_get(void *p, const RecompRuntimeUiItem *i, int *out) {
      else if (!strcmp(i->key,"mods.widescreen.enabled")) *out = game_video_viewport_enabled(g_game_spec.video);
      else if (!strcmp(i->key,"mods.widescreen.aspect")) *out = g_app_config.custom_aspect;
      else if (!strcmp(i->key,"video.presentation_rate")) *out=app_config_presentation_index(g_app_config.presentation_rate);
@@ -186,7 +103,7 @@ index f3b20d2..f50dfd8 100644
      else if (!strcmp(i->key,"audio.bypass_filter")) *out=g_app_config.audio_filter_bypass;
      else if (!strcmp(i->key,"mods.diagnostics.enabled")) *out=g_app_config.replay_diagnostics;
      else if (!strcmp(i->key,"states.slot")) *out = s_quickstate_slot;
-@@ -405,6 +424,7 @@ static int runtime_ui_set(void *p, const RecompRuntimeUiItem *i, int v) {
+@@ -405,6 +407,7 @@ static int runtime_ui_set(void *p, const RecompRuntimeUiItem *i, int v) {
          if(v<0||v>=count)return 0;
          g_app_config.internal_scale=values[v];return 1;
      }
@@ -194,7 +111,7 @@ index f3b20d2..f50dfd8 100644
      if (!strcmp(i->key,"states.slot")) { if (v<1 || v>9) return 0; s_quickstate_slot=v; return 1; }
      if(!strcmp(i->key,"audio.bypass_filter")) {
          g_app_config.audio_filter_bypass=v!=0;audio_mixer_set_filter_bypass(v);return 1;
-@@ -3926,6 +3946,7 @@ int main(int argc, char *argv[])
+@@ -3926,6 +3929,7 @@ int main(int argc, char *argv[])
              items[count++]=s_audio_filter_item;
              items[count++]=s_diagnostics_item;
              items[count++]=hd_scale_item();
@@ -202,7 +119,7 @@ index f3b20d2..f50dfd8 100644
              if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {
                  memcpy(items+count,s_quickstate_items,sizeof s_quickstate_items);count+=3;
              }
-@@ -4276,6 +4297,7 @@ session_begin:;
+@@ -4276,6 +4280,7 @@ session_begin:;
      const Uint64 perf_frequency = SDL_GetPerformanceFrequency();
      FramePacer frame_pacer;
      frame_pacer_init(&frame_pacer, perf_frequency, target_fps);
@@ -210,7 +127,7 @@ index f3b20d2..f50dfd8 100644
      PresentationClock presentation_clock={0};
      uint32_t *interpolation_image=NULL;size_t interpolation_capacity=0;
      uint64_t presentation_count=0,interpolation_count=0,presentation_skipped=0;
-@@ -5112,7 +5134,8 @@ session_begin:;
+@@ -5112,7 +5117,8 @@ session_begin:;
           * In that case the deadline pacer owns the guest clock and presents
           * without waiting; a compositor still composites on its own vblank
           * (no tearing on Wayland/Gamescope), and one present is superseded
@@ -220,7 +137,7 @@ index f3b20d2..f50dfd8 100644
          double display_hz=0.0;
          {
              SDL_DisplayMode dm;
-@@ -5122,15 +5145,26 @@ session_begin:;
+@@ -5122,15 +5128,25 @@ session_begin:;
          int rate_locked=!high_refresh && !turbo && !runtime_uncapped &&
                          display_hz>0.0 && target_fps>0.0 &&
                          display_hz>target_fps*0.99 && display_hz<target_fps*1.01;
@@ -243,19 +160,18 @@ index f3b20d2..f50dfd8 100644
 +        double want_fps=display_paced?display_hz*FRAME_PACER_DISPLAY_HEADROOM:target_fps;
 +        if(want_fps!=pacer_fps) {
 +            frame_pacer_init(&frame_pacer,perf_frequency,want_fps);pacer_fps=want_fps;
-+            display_paced_queue(renderer,display_paced);
 +            fprintf(stderr,"[pacer] frame %u: %s sets the pace\n",frame_num,display_paced?"the display":"the guest clock");
 +        }
          if(high_refresh) {
              size_t need=(size_t)s_frame_stride*MAX_SCREEN_HEIGHT;
              if(need>interpolation_capacity) {
-@@ -5199,7 +5233,9 @@ session_begin:;
+@@ -5199,7 +5215,9 @@ session_begin:;
              runner_state_notice_present_here(renderer);
              { Uint64 present_begin=SDL_GetPerformanceCounter();
                SDL_RenderPresent(renderer);
 -              frame_present_us=(uint32_t)((SDL_GetPerformanceCounter()-present_begin)*1000000ull/perf_frequency); }
 +              Uint64 present_end=SDL_GetPerformanceCounter();
-+              if(display_paced)frame_pacer_follow(&frame_pacer,present_begin,present_end);
++              if(display_paced)frame_pacer_presented(&frame_pacer,present_end-present_begin);
 +              frame_present_us=(uint32_t)((present_end-present_begin)*1000000ull/perf_frequency); }
              ++presentation_count;
              }
