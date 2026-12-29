@@ -112,7 +112,7 @@ int tg2_video_hook(uint32_t pc) {
 void tg2v_select_scene(const GVDP *v) {
     tg2v_matched_pieces = tg2v_margin_pieces = 0;
     tg2v_shown = NULL;
-    unsigned base = (v->reg[5] & 127) << 9;
+    unsigned base = tg2_sat_entry(v, 0);
     for (unsigned i = 0; i < HISTORY; ++i) {
         Scene *sc = &history[i];
         if (!sc->serial || (tg2v_shown && tg2v_shown->serial > sc->serial))
@@ -175,17 +175,15 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
     unsigned char all[256]={0},all_hi[256]={0},kept[256]={0},hi[256]={0};
     int owner[256]; for(int x=0;x<nw;++x)owner[x]=-1;
     memset(owners,0,nw*sizeof *owners);
-    unsigned sat=(v->reg[5]&127)<<9;
-    int link=0,on_line=0,budget=tg2v_filter_layers->width;
-    for(int n=0;n<64;++n) {
-        unsigned e=sat+link*8,sz=v->vram[(e+2)&65535],attr=tg2_word(v->vram,e+4);
+    int on_line=0,budget=tg2v_filter_layers->width;
+    for (Tg2Sat sat = {0, 64}; sat.left; tg2_sat_advance(v, &sat)) {
+        unsigned e=tg2_sat_entry(v, sat.link),sz=v->vram[(e+2)&65535],attr=tg2_word(v->vram,e+4);
         int y=(tg2_word(v->vram,e)&1023)-128,h=((sz&3)+1)*8,w=(((sz>>2)&3)+1)*8;
-        int next=v->vram[(e+3)&65535]&127;
         if(line>=y && line<y+h) {
             if(++on_line>16)break;
             int xword=tg2_word(v->vram,e+6)&1023;
             if(!xword && on_line>1)break;
-            int actor=tg2v_promoted_sat(link), flame=tg2_actors_flame(link);
+            int actor=tg2v_promoted_sat(sat.link), flame=tg2_actors_flame(sat.link);
             for(int dx=0;dx<w;++dx) {
                 int x=xword-128+dx;
                 if(x<0||x>=nw)continue;
@@ -200,15 +198,13 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                     kept[x]=c;hi[x]=!!(attr&0x8000);
                     /* Effects pass over a HUD tile that is redrawn later. */
                     front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|tile);
-                    int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
+                    int piece=tg2v_shown && sat.link<64?tg2v_shown->sat_piece[sat.link]:-1;
                     int tread=piece<0 && (c&15)==5 && tg2_actors_tread_sprite(attr,sz,y);
                     owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
                 }
             }
             budget-=w;if(budget<=0)break;
         }
-        if(!next)break;
-        link=next;
     }
     int offset=((int)free_row->width-nw)/2;
     tg2_effects_strip_row(v,line,nw,free_row,front,effect);

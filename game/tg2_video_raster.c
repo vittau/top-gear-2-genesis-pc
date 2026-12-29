@@ -40,14 +40,13 @@ static unsigned long long control_capture_frames;
  * pieces never reach the SAT. */
 static const unsigned k_control_tiles[4] = { 0x157u, 0x15Fu, 0x167u, 0x16Fu };
 static int control_sprites_in_sat(const GVDP *v) {
-    unsigned sat = (unsigned)((v->reg[5] & 0x7F) << 9);
     int link = 0, count = 0;
     for (int n = 0; n < 80; ++n) {
-        unsigned e = sat + (unsigned)link * 8;
+        unsigned e = tg2_sat_entry(v, link);
         unsigned tile = tg2_word(v->vram, e + 4) & 0x7FFu;
         for (int t = 0; t < 4; ++t)
             if (tile == k_control_tiles[t]) { ++count; break; }
-        int next = v->vram[(e + 3) & 0xFFFF] & 0x7F;
+        int next = tg2_sat_link(v, e);
         if (!next || next <= link) break;
         link = next;
     }

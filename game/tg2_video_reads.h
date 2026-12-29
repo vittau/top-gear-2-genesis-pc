@@ -28,3 +28,18 @@ static inline unsigned tg2_sprite_texel(const GVDP *v, unsigned attr, int x, int
     y = tg2_sprite_y(attr, y, h);
     return tg2_tile_texel(v->vram, tg2_sprite_tile(attr, x, y, h), x, y);
 }
+
+/* SAT entries are eight bytes. Start at entry zero. Byte 3 links to the
+ * next entry (seven bits), with zero terminating the chain. Bound cycles
+ * by the walk budget, independent of the largest legal link index. */
+typedef struct { int link, left; } Tg2Sat;
+static inline unsigned tg2_sat_entry(const GVDP *v, int link) {
+    return ((v->reg[5] & 127u) << 9) + link * 8;
+}
+static inline int tg2_sat_link(const GVDP *v, unsigned entry) {
+    return v->vram[(entry + 3) & 65535] & 127;
+}
+static inline void tg2_sat_advance(const GVDP *v, Tg2Sat *sat) {
+    sat->link = tg2_sat_link(v, tg2_sat_entry(v, sat->link));
+    sat->left = sat->link ? sat->left - 1 : 0;
+}

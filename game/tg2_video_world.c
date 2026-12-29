@@ -104,16 +104,14 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
     /* The map's 1P/leader markers bypass the scenery mapper. ROM $00FE8A
      * positions two 2x2 sprites from $FF8B76/$FF8B7E; $00F468 copies them
      * into the SAT. Read the displayed SAT, never the next CPU picture. */
-    unsigned sat = (v->reg[5] & 127) << 9;
-    int link = 0, on_line = 0, budget = nw;
+    int on_line = 0, budget = nw;
     static unsigned char occupied[4096];
     memset(occupied, 0, sizeof occupied);
-    for (int n = 0; n < 64; ++n) {
-        unsigned e = sat + link * 8;
+    for (Tg2Sat sat = {0, 64}; sat.left; tg2_sat_advance(v, &sat)) {
+        unsigned e = tg2_sat_entry(v, sat.link);
         int y = (tg2_word(v->vram, e) & 1023) - 128;
         unsigned size = v->vram[(e + 2) & 65535], attr = tg2_word(v->vram, e + 4);
         int sw = (((size >> 2) & 3) + 1) * 8, sh = ((size & 3) + 1) * 8;
-        int next = v->vram[(e + 3) & 65535] & 127;
         if (line >= y && line < y + sh) {
             if (++on_line > 16)
                 break;
@@ -121,7 +119,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             if (!xword && on_line > 1)
                 break;
             int x = xword - 128, sy = line - y;
-            int skip_actor = tg2v_actor_free && tg2v_promoted_sat(link);
+            int skip_actor = tg2v_actor_free && tg2v_promoted_sat(sat.link);
             int marker = size == 5 && (attr & 0x8000) &&
                          ((attr & 2047) == 0x106 || (attr & 2047) == 0x10E);
             /* The game also draws the whole instrument cluster as sprites,
@@ -172,7 +170,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                 } else if (nx >= 0 && nx < nw) {
                     sprites[nx] = c;
                     spr_attr[nx] = attr;
-                    int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
+                    int piece=tg2v_shown && sat.link<64?tg2v_shown->sat_piece[sat.link]:-1;
                     spr_front[nx]=piece<0?65535:piece+1;
                 }
             }
@@ -180,9 +178,6 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             if (budget <= 0)
                 break;
         }
-        if (!next)
-            break;
-        link = next;
     }
     if (!dirty)
         return;
