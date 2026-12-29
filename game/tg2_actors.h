@@ -3,6 +3,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -135,6 +136,7 @@ void tg2_actors_objects(unsigned *vector, unsigned *native);
  * frames whose player car is no known drawing, frames of a jump. */
 void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown, unsigned *jump);
 /* JSON array of the prepared actors and the last paint's results. */
+void tg2_actors_log(FILE *f);
 int tg2_actors_json(char *out, int capacity);
 int tg2_actors_stats_json(char *out, int capacity);
 

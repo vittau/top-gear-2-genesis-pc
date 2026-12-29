@@ -175,6 +175,7 @@ void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b);
 void tg2v_pairs_built(const Scene *s);
 void tg2v_pairs_vint(void);
 void tg2v_pairs_time(void);
+void tg2v_pairs_finished(const uint32_t *pixels, int stride, int width, int scale);
 void tg2v_pairs_sky(int line, const Picture *from, const Picture *to, unsigned num, unsigned den, unsigned row, unsigned drawn);
 #endif
 /* 60 fps: hand the farther endpoint to the effects painter. */

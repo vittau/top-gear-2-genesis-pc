@@ -18,6 +18,8 @@
  *    those copies
  * T  a frame on the screen: the two pictures it lies between, and how far
  * K  the sky of that frame: its two pictures, how far, and the scroll
+ * N  a finished race frame: what was drawn that is not an actor (at N x), as
+ *    vectors or left native. TG2_ACTOR_TRACE has the actors
  * E  a sprite drawn outside the span between its object's two real positions */
 #include "tg2_video_internal.h"
 
@@ -320,5 +322,55 @@ void tg2v_pairs_sky(int line, const Picture *from, const Picture *to, unsigned n
     const Picture *near = tg2v_phase_num * 2 >= tg2v_phase_den ? tg2v_to_picture : tg2v_from_picture;
     fprintf(f, "K,%llu,%d,%u,%u,%u,%u,%u,%u,%u,%u\n", (unsigned long long)tg2v_present_frame, line, from->scene.serial,
             to->scene.serial, num, den, from->time.sky, to->time.sky, drawn & 511, near->time.sky != (row & 511));
+}
+/* TG2_PICTURE_LOG=path: every race frame at 1x, so that a run at N x can be
+ * compared with a run at 1x, for tools/check_race60_highres.py. Per native
+ * pixel: the mean colour of its N x N output pixels, and how far
+ * apart the output pixels are (0 for native art). */
+void tg2v_pairs_finished(const uint32_t *pixels, int stride, int width, int scale) {
+    static FILE *file;
+    static int checked;
+    static unsigned char row[4096 * 4];
+    FILE *f = pair_log();
+    int synthesized_from = tg2v_from_picture ? (int)tg2v_from_picture->time.sampled : 0;
+    if (!checked) {
+        const char *path = getenv("TG2_PICTURE_LOG");
+        checked = 1;
+        if (path && *path) file = fopen(path, "wb");
+    }
+    if (!pixels || !tg2v_last_frame_race || tg2_frame_overdue()) return;
+    if (f) {
+        char json[1024];
+        tg2_effects_json(json, sizeof json);
+        fprintf(f, "N,%llu,%u,%u", (unsigned long long)tg2v_present_frame, synthesized_from ? tg2v_phase_num : 0,
+                synthesized_from ? tg2v_phase_den : 0);
+        tg2_actors_log(f);
+        fprintf(f, ",{%s,", json);
+        tg2_hud_json(json, sizeof json);
+        fprintf(f, "%s}\n", json);
+    }
+    if (!file || width / scale > 4096) return;
+    unsigned head[] = {0x31434950u, (unsigned)tg2v_present_frame, (unsigned)(width / scale), PRESENT_ROWS,
+                       synthesized_from ? tg2v_phase_num : 0, synthesized_from ? tg2v_phase_den : 0};
+    fwrite(head, sizeof head, 1, file);
+    for (int y = 0; y < PRESENT_ROWS; ++y) {
+        for (int x = 0; x < width / scale; ++x) {
+            const uint32_t *box = pixels + (size_t)y * scale * stride + x * scale;
+            unsigned far = 0;
+            for (int ch = 0; ch < 3; ++ch) {
+                unsigned sum = 0, low = 255, high = 0;
+                for (int k = 0; k < scale * scale; ++k) {
+                    unsigned c = (box[(size_t)(k / scale) * stride + k % scale] >> (16 - ch * 8)) & 255;
+                    sum += c;
+                    if (c < low) low = c;
+                    if (c > high) high = c;
+                }
+                row[x * 4 + ch] = (unsigned char)((sum + (unsigned)(scale * scale) / 2) / (unsigned)(scale * scale));
+                if (high - low > far) far = high - low;
+            }
+            row[x * 4 + 3] = (unsigned char)far;
+        }
+        fwrite(row, 4, (size_t)(width / scale), file);
+    }
 }
 #endif

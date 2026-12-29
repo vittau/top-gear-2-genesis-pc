@@ -688,7 +688,7 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
  * qualified single-player race picture with the scale above 1 is composited
  * taller; menus, 2P split-screen and interlaced pictures (native_h 448) keep
  * the machine's own picture and height. */
-int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
+static int compose_presented(uint32_t *pixels, int stride, int width,
                              int native_w, int native_h) {
     if (pixels && native_h == 224 && (!tg2v_last_frame_race || tg2_highres_scale() <= 1))
         tg2_sky_paint(pixels, stride, width, 1,
@@ -708,6 +708,13 @@ int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
     return tg2_highres_build(tg2v_present_frame, pixels, stride, width, native_w,
                              native_h, crop ? CROP_TOP : 0,
                              crop ? native_h - CROP_BOTTOM : native_h);
+}
+int tg2v_compose_presented(uint32_t *pixels, int stride, int width, int native_w, int native_h) {
+    int height = compose_presented(pixels, stride, width, native_w, native_h);
+#ifdef GEN_ENABLE_TRACE
+    if (native_h == PRESENT_ROWS) tg2v_pairs_finished(pixels, stride, width, height ? height / native_h : 1);
+#endif
+    return height;
 }
 /* Called by the runner once per completed picture, after every native row was
  * produced. Cropping is presentation-only: the bands are dropped from what is

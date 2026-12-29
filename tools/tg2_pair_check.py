@@ -79,6 +79,8 @@ def action(keys, frame, out):
         return [f'SCREENSHOT {out / f"f{frame:05d}.png"}']
     if keys == 'end':
         return [f'DUMP_RAM {out / "end.ram"}']
+    if ' ' in keys:                                 # any other script line
+        return [keys]
     return ['RELEASE'] + [f'HOLD {b}' for i, b in enumerate(BUTTON_ORDER) if int(keys, 16) & 1 << i]
 
 
@@ -97,6 +99,14 @@ def script_with(script, actions, out):
         lines += [f'WAIT {end - frame}'] * (end > frame)
         frame = end
     return lines, frame
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as f:
+        while part := f.read(1 << 20):
+            digest.update(part)
+    return digest.hexdigest()[:16]
 
 
 def run(args):
@@ -121,7 +131,7 @@ def run(args):
         lines += action(keys, frame, out)
     lines.append('WAIT 100000')
     (out / 'route.input').write_text('\n'.join(lines) + '\n')
-    (out / 'settings.ini').write_text('[meta]\nsettings_version = 2\n')
+    (out / 'settings.ini').write_text('[meta]\nsettings_version = 2\n' + '[video]\nlinear_filter = 1\n' * args.linear)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('TG2_', 'GENESIS_'))}
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software',
                SDL_RENDER_VSYNC='0', GENESIS_USER_DIR=f'{out}/', TG2_RACE_60FPS=str(int(args.race60)),
@@ -129,7 +139,7 @@ def run(args):
     env.update(e.split('=', 1) for e in args.env)
     command = [str(args.exe.resolve()), str(args.rom.resolve()), '--no-launcher', '--widescreen', args.widescreen,
                '--input-script', str(out / 'route.input'), '--hash-frames', str(args.hash_frames), '--fresh-evidence',
-               '--measure-runtime', str(start + length), '--runtime-uncapped']
+               '--measure-runtime', str(start + length), '--runtime-uncapped'] + ['--wav', str(out / 'run.wav')] * args.wav
     with (out / 'run.log').open('w') as log:
         code = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=900).returncode
     text = (out / 'run.log').read_text(errors='replace')
@@ -137,7 +147,8 @@ def run(args):
     (out / 'hashes.txt').write_text(''.join(f'{f} {h}\n' for f, h in hashes))
     print(json.dumps(dict(run=f'{source.name}/{name}', exit=code, manifests=manifest_counts(out), hashes=len(hashes),
                           digest=hashlib.sha256((out / 'hashes.txt').read_bytes()).hexdigest()[:16],
-                          ram=hashlib.sha256((out / 'end.ram').read_bytes()).hexdigest()[:16] if start else None)))
+                          ram=hashlib.sha256((out / 'end.ram').read_bytes()).hexdigest()[:16] if start else None,
+                          **({'wav': file_digest(out / 'run.wav')} if args.wav else {}))))
     return code or (report(out / 'pairs.csv', args.list) if args.race60 else 0)
 
 
@@ -323,6 +334,8 @@ def main():
     b.add_argument('--frames', type=int, default=0)
     b.add_argument('--hash-frames', type=int, default=1)
     b.add_argument('--shots', type=int, nargs='*', default=[], help='route frames to photograph')
+    b.add_argument('--linear', action='store_true', help='with the linear filter')
+    b.add_argument('--wav', action='store_true', help='also record the sound and print its digest')
     b.add_argument('--name')
     b.add_argument('--env', nargs='*', default=[], metavar='NAME=VALUE')
     b.add_argument('--list', type=int, default=0, help='print the N largest errors')
