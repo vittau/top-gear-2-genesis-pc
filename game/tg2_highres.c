@@ -90,25 +90,35 @@ void tg2_highres_capture_actors(int line,const unsigned char *foreground,
 
 /* ── Render scale (the one place the port reads it) ──────────────────────── */
 
+static int s_scale;             /* 0 until the first use */
+
+static int requested_scale(void) {
+    int requested = g_app_config.internal_scale; /* the engine's row */
+    const char *env = getenv("TG2_HIGHRES_SCALE");
+    if (env && *env)
+        requested = atoi(env);
+    if (requested >= 1 && requested <= TG2_HIGHRES_MAX_SCALE)
+        return requested;
+    fprintf(stderr, "[tg2] high-res: internal_scale %d is outside 1..%d; "
+                    "using 1x\n", requested, TG2_HIGHRES_MAX_SCALE);
+    return 1;
+}
+
+int tg2_highres_latch_scale(void) {
+    int before = s_scale;
+    s_scale = requested_scale();
+    if (s_scale == before)
+        return 0;
+    if (before || s_scale > 1)
+        fprintf(stderr, "[tg2] high-res: render scale %dx (presentation only)\n", s_scale);
+    return before != 0;
+}
+
 int tg2_highres_scale(void) {
-    /* Row work calls this; resolve once instead of on every row. */
-    static int resolved, scale = 1;
-    if (!resolved) {
-        resolved = 1;
-        int requested = g_app_config.internal_scale; /* the engine's row */
-        const char *env = getenv("TG2_HIGHRES_SCALE");
-        if (env && *env)
-            requested = atoi(env);
-        if (requested >= 1 && requested <= TG2_HIGHRES_MAX_SCALE) {
-            scale = requested;
-        } else if (requested != 1) {
-            fprintf(stderr, "[tg2] high-res: internal_scale %d is outside 1..%d; "
-                            "using 1x\n", requested, TG2_HIGHRES_MAX_SCALE);
-        }
-        if (scale > 1)
-            fprintf(stderr, "[tg2] high-res: render scale %dx (presentation only)\n", scale);
-    }
-    return scale;
+    /* Row work calls this: read the latched value, never the option. */
+    if (!s_scale)
+        tg2_highres_latch_scale();
+    return s_scale;
 }
 
 /* ── Cost measurement (only with TG2_HIGHRES_TIMING=1) ───────────────────── */
