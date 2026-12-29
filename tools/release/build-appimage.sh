@@ -35,6 +35,7 @@ done
 [ -x "$payload/$binary" ] || { echo "payload has no executable: $payload/$binary" >&2; exit 2; }
 [ -d "$payload/assets" ] || { echo "payload has no assets directory" >&2; exit 2; }
 [ -f "$payload/README.txt" ] || { echo "payload has no README.txt" >&2; exit 2; }
+[ -f "$payload/recomplauncher.json" ] || { echo "payload has no recomplauncher.json" >&2; exit 2; }
 [ "$(uname -m)" = x86_64 ] || { echo "AppImage build requires x86_64" >&2; exit 2; }
 
 mkdir -p "$out" "$tools"
@@ -65,6 +66,8 @@ trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 appdir="$work/AppDir"
 mkdir -p "$appdir/usr/bin"
 cp -a "$payload/." "$appdir/usr/bin/"
+# RecompLauncher reads its setup file from the AppImage root only.
+mv "$appdir/usr/bin/recomplauncher.json" "$appdir/recomplauncher.json"
 
 cp "$repo/tools/release/AppRun" "$appdir/AppRun"
 chmod +x "$appdir/AppRun"
@@ -96,7 +99,7 @@ mkdir -p "$check"
 (cd "$check" && "$app" --appimage-extract >/dev/null)
 python3 "$repo/tools/release/verify_artifact.py" --dir "$check/squashfs-root" \
     --require "usr/bin/$binary" --require usr/bin/assets --require usr/bin/licenses \
-    --require usr/bin/README.txt
+    --require usr/bin/README.txt --require recomplauncher.json
 if [ "$skip_glibc_check" = 1 ]; then
     echo "build-appimage: glibc check skipped (local development build)"
 else

@@ -9,7 +9,8 @@ tree cannot leak into a release. tools/release/verify_artifact.py then checks
 the result independently.
 
 macOS releases pass --app-bundle NAME to produce a NAME.app with an Info.plist
-and Contents/Resources, plus the end-user README beside the bundle.
+and Contents/Resources, plus the end-user README beside the bundle. Every
+platform also gets the repository's recomplauncher.json at the top.
 
 Usage:
     stage_payload.py --binary PATH --target-dir DIR --dest DIR
@@ -87,10 +88,12 @@ FLAT_CONTENTS = """  {exe:<22} game executable
   licenses/              licences of the bundled/open-source code
   README.txt             this file
   BUILD-INFO.txt         build version and source revision
+  recomplauncher.json    setup file for RecompLauncher (not needed otherwise)
 """
 
 BUNDLE_CONTENTS = """  {app:<22} game application bundle (macOS)
   README.txt             this file
+  recomplauncher.json    setup file for RecompLauncher (not needed otherwise)
   Inside {app}: Contents/MacOS/{binary}, Contents/Resources/assets,
   Contents/Resources/licenses and BUILD-INFO.txt.
 """
@@ -195,6 +198,8 @@ def main():
         stage_macos_bundle(args, binary_name, assets, sdl_license)
     else:
         stage_flat(args, binary_name, assets, sdl_license)
+    # RecompLauncher reads it from the top of every download (docs/RELEASING.md).
+    shutil.copy2(os.path.join(REPO, "recomplauncher.json"), args.dest)
 
     total = sum(
         os.path.getsize(os.path.join(root, name))
