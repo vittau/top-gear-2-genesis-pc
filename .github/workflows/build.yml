@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       platforms:
-        description: "linux (cheap) or all (adds Windows 2x + macOS 10x minutes)"
+        description: "linux (Linux only) or all (Linux, Windows and macOS)"
         type: choice
         options: [linux, all]
         default: linux

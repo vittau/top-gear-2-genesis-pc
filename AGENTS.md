@@ -89,10 +89,11 @@ parallel builds and a 1.3 GB WAV analysis cost the Orca session on 2026-11-06.
 - The coordinator runs at most two workers at once, and never two that both
   build heavily at the same time.
 
-## CI policy
+## CI budget and policy
 
 Standard runners on this public repo do not use the private Actions quota.
-The owner keeps CI for validation and releases.
+The owner does not pay for GitHub. Never work around a GitHub limit with new
+repos or accounts.
 
 - CI **never** runs on ordinary pushes or pull requests. `build.yml` runs
   only on manual `workflow_dispatch` (default `platforms=linux`) and on

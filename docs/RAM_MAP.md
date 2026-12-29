@@ -12,7 +12,7 @@ unknown fields remain zero in `game/game.toml` rather than borrowing Sonic data.
 | `$FFF9FE` | 6 bytes | H-int `JMP abs.l` trampoline | Installer `$00205E` |
 | `$FFFA00` | long | Current H-int ROM target | Immediate store `$002066`, then scene installers |
 | `$FF01C6` | word | Interrupt frame counter / VBlank wait handshake | `$002070` clear, `$0020B6` increment, `$002082` wait |
-| `$FF16BE` | word | Race/attract index 0..63, country = `index >> 2`, slot = `index & 3` | Password loader writes `country << 2` at `$023B54..$023B56`. `$001E5E` copies `$01B8E8[index]` (long) to `$FF241C`. `$0251F4` selects music {1,2,3,6} by slot at `$02522A`. |
+| `$FF16BE` | word | Race/attract index 0..63, country = `index >> 2`, slot = `index & 3` | Password loader writes `country << 2` at `$023B54..$023B56`. `$001E5E` copies `$01B8E8[index]` (long) to `$FF241C`. `$0251F4` selects music {1,2,3,6} by slot at `$02522A`. Writing this word on the game-setup screen makes the next RACE load that slot. |
 | `$FF241C` | long | Selected attract descriptor pointer | `$001E5E` stores through A3-$5FEC |
 | `$FF9F3C` | buffer | Graphics/decompression working buffer | `$01E816..01E840` |
 | `$FF9F3C` | buffer | In a race: message bank. `long +4` = offset of the tiles; from `+8`, 26 entries of `word pieces, long offset`; a piece is `y.w, size.b, 0, tile.w, x.w`. Same in all 64 races | loader `$0102DC` (D0 = message 1..26, D1 = priority); player state at `$FF18CA + $2A2`; tiles sent to VRAM tile `$1A9` |
