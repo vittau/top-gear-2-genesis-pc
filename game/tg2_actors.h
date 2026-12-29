@@ -29,7 +29,7 @@ typedef struct Tg2Actor {
     double x, y;                 /* sub-pixel anchor, screen coordinates      */
     double continuous;         /* projection / fixed model-0 reference      */
     double projection, depth;   /* unrounded scale and depth + fraction      */
-    short lateral;              /* projection input, for temporal matching   */
+    short lateral;              /* projection input                         */
     unsigned short object;      /* car number or moving-scenery slot         */
     unsigned identity;          /* scenery world depth (16.16), or car slot  */
     unsigned record;
@@ -42,7 +42,6 @@ typedef struct Tg2Actor {
     unsigned short shaft_first, shaft_count, shaft_guest_first, shaft_guest_count;
     unsigned char kind, guest_model, model, level, path, high, fallback, car;
     unsigned char compound;
-    unsigned char mixed;        /* in a synthesized 60 fps picture          */
     unsigned char player;       /* the player's own car: vector or native    */
     /* Compound poles: the scale for their height (see pole_art). */
     double height_scale;

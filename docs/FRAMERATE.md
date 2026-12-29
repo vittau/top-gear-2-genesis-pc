@@ -26,9 +26,10 @@ pictures. Each output row takes **all discrete state from the nearest real
 picture** (the newer endpoint wins at the midpoint). This includes its
 vertical atlas selection, VRAM patterns/name tables, CRAM palette, plane-A
 HUD state and sprite attributes. Only plane-B horizontal translation and
-matched sprite coordinates interpolate. Road translation is constrained by
+sprite coordinates interpolate ([how objects are paired](#pairing-objects-between-two-pictures)).
+Road translation is constrained by
 both neighbours' actual silhouette bounds; authored widths and stripe runs
-remain intact. Appearance/disappearance and unmatched pieces remain discrete.
+remain intact. Appearance/disappearance remains discrete.
 Vertical raster offsets are **not continuous geometry** and are never
 interpolated; the earlier implementation that did so is superseded by the
 road correction described below.
@@ -58,6 +59,46 @@ without a second timing model or guest render-only execution.
 The option remains default-on, latched at each single-player race start.
 Menus, fades, countdown, finish transitions and two-player races use the
 ordinary renderer/timing. Widescreen and Centered/Edges HUD compose with it.
+
+## Pairing objects between two pictures
+
+**Roadside objects are paired by identity, as whole objects.** The game keeps
+one entry in the track's object list for every four depth rows, so
+`(camera * 16 + depth) >> 18`, read at the projection entry `$B314`, gives each
+object a fixed *place* on the track (`ScenePart.place`; it keeps growing from
+lap to lap). `mix_parts()` finds the object with the same place in the other
+picture and moves all its sprites by the interpolated change of its anchor, in
+the sprite table, in the margins and as an N× vector alike. A pole's shaft
+segments and head each follow their own counterpart, and the anchor when the
+pole has changed size. An object that is missing from the other picture, or
+that walks (`$81`, `$86`) and has started again from the other side of the road,
+stays where the nearer picture has it.
+
+Nearest-equal-tile pairing is wrong here: in a row of equal trees, one reaches
+the size level that the next has just left, and was drawn halfway to it for one
+picture. On five tracks, 25-31% of the synthesized pictures had such an object,
+up to 46 px away, and up to 56% when many frames were late. Cars, HUD sprites, messages, flames and dust have no such identity
+and still pair by tile, size and nearest position within 96 px; they no longer
+take a roadside object's sprite as partner.
+
+Three rules keep an object whole between its two positions:
+
+- The game leaves sprites that lie beside the native 256 pixels out of its
+  table. One that moves into them gets a free table entry in the private copy,
+  behind the nearer objects (`enter_sprites()`).
+- Whether an object may become an N× vector is decided on the nearer *real*
+  picture, not on the moved sprites.
+- Its clip line moves with it.
+
+**Late frames.** The runner does not show the picture of an overdue tick, and
+the renderer then skips the 14 MB copy of a new picture. The swap of the two
+raster lists is still watched on every frame: after two unseen swaps the pointer
+is back at its old value, and the picture used to be lost (pairs up to 29
+V-ints apart); one copied late now keeps the time at which the game showed it.
+
+`tools/tg2_pair_check.py` checks all this on recorded drives, against both real
+positions of every object (`TG2_PAIR_LOG`). `TG2_OVERDUE=7:2` in a trace build
+makes two of every seven frames late.
 
 ## Road topology: continuous geometry versus discrete atlas state
 

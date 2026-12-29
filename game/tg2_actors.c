@@ -317,24 +317,10 @@ static int model_has(const Tg2ActorSet *set, unsigned first, unsigned count, int
     }
     return 0;
 }
-/* A piece of a model, wherever it is. */
-static int model_piece(const Tg2ActorSet *set, unsigned first, unsigned count, unsigned attr, unsigned size) {
-    for (unsigned k = 0; k < count; ++k)
-        if (attr == set->pieces[first + k].attr && size == set->pieces[first + k].size) return 1;
-    return 0;
-}
 int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
                               int x, int y, unsigned attr, unsigned size) {
     if (!a->compound)
         return model_has(set, a->guest_first, a->guest_count, a->gx, a->gy, x, y, attr, size);
-    if (a->mixed)
-        /* A synthesized picture interpolates every native piece on its own,
-         * pairing it with the nearest like piece of the next picture: when
-         * the shaft loses a segment, the spare one may pair with another
-         * pole's and land off the column. The piece was emitted for this
-         * pole, which is painted whole: only its art must be the pole's. */
-        return model_piece(set, a->shaft_guest_first, a->shaft_guest_count, attr, size) ||
-               model_piece(set, a->guest_first, a->guest_count, attr, size);
     int segment = (int16_t)tg2_mem16(0x10AA4 + 2u * a->level);
     int d = a->gy, top = a->gy - ((a->scale >> 4) + 2) - 1;
     if (!segment)

@@ -90,6 +90,9 @@ def run(args):
         else:
             lines.append('RELEASE')
             lines += [f'HOLD {b}' for i, b in enumerate(BUTTON_ORDER) if int(keys, 16) & 1 << i]
+    length = args.frames or data['frames']
+    if length - 1 > previous:
+        lines += [f'WAIT {length - 1 - previous}', f'DUMP_RAM {out / "end.ram"}']
     lines.append('WAIT 100000')
     (out / 'route.input').write_text('\n'.join(lines) + '\n')
     (out / 'settings.ini').write_text('[meta]\nsettings_version = 2\n')
@@ -100,27 +103,28 @@ def run(args):
     env.update(e.split('=', 1) for e in args.env)
     command = [str(args.exe.resolve()), str(args.rom.resolve()), '--no-launcher', '--widescreen', args.widescreen,
                '--input-script', str(out / 'route.input'), '--hash-frames', str(args.hash_frames), '--fresh-evidence',
-               '--measure-runtime', str(start + (args.frames or data['frames'])), '--runtime-uncapped']
+               '--measure-runtime', str(start + length), '--runtime-uncapped']
     with (out / 'run.log').open('w') as log:
         code = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=900).returncode
     text = (out / 'run.log').read_text(errors='replace')
     hashes = re.findall(r'\[FBHASH\] frame=(\d+).*?hash=0x([0-9A-Fa-f]+)', text)
     (out / 'hashes.txt').write_text(''.join(f'{f} {h}\n' for f, h in hashes))
     print(json.dumps(dict(run=f'{source.name}/{name}', exit=code, manifests=manifest_counts(out), hashes=len(hashes),
-                          digest=hashlib.sha256((out / 'hashes.txt').read_bytes()).hexdigest()[:16])))
+                          digest=hashlib.sha256((out / 'hashes.txt').read_bytes()).hexdigest()[:16],
+                          ram=hashlib.sha256((out / 'end.ram').read_bytes()).hexdigest()[:16])))
     return code or (report(out / 'pairs.csv', args.list) if args.race60 else 0)
 
 
 def report(path, listed=0):
     totals, visible, kinds, pictures = defaultdict(Counter), Counter(), Counter(), defaultdict(set)
-    counts, errors, last_serial, widest = Counter(), [], 0, 0
+    counts, errors, last_serial = Counter(), [], 0
     for line in path.open():
         f = line.rstrip('\n').split(',')
         if f[0] == 'P':
             counts['synthesized'] += 1
             for i, layer in enumerate(LAYERS):
-                for j, key in enumerate(('checked', 'wrong object', 'off path', 'moved', 'held')):
-                    totals[layer][key] += int(f[6 + i * 5 + j])
+                for j, key in enumerate(('checked', 'off path', 'moved', 'held')):
+                    totals[layer][key] += int(f[6 + i * 4 + j])
         elif f[0] == 'C':
             _, serial, _, same, _, _, tiles = map(int, f[1:])
             counts['pictures'] += 1
@@ -132,20 +136,18 @@ def report(path, listed=0):
         elif f[0] == 'R':
             counts['SAT or tiles changed inside a picture'] += 1
         elif f[0] == 'G':
-            counts['margin sprites moved into the native 256'] += 1
-            widest = max(widest, int(f[6]))
+            counts[('car' if f[2] == '00' else 'scenery') + ' sprites missing inside the native edge'] += 1
         elif f[0] == 'X':
             counts['projection overflow'] += 1
             counts['projection overflow, drawn in the native 256'] += -32 < int(f[7]) < 256
             counts['projection overflow, drawn within 16:9'] += -104 < int(f[7]) < 328
-        elif f[0] == 'E' and f[20] == '1':
-            size = max(int(f[18]), int(f[19]))
+        elif f[0] == 'E' and f[19] == '1':
+            size = max(int(f[17]), int(f[18]))
             visible[f[1]] += 1
             visible[f[1] + ' max px'] = max(visible[f[1] + ' max px'], size)
             kinds[f[7]] += 1
             pictures[f[1]].add(int(f[2]))
             errors.append((size, line.strip()))
-    counts['widest of those, px'] = widest
     result = dict(counts=dict(counts), layers={LAYERS[k]: dict(v) for k, v in totals.items()},
                   visible_errors={LAYERS[k]: dict(sprites=visible[k], pictures=len(pictures[k]),
                                                   worst_px=visible[k + ' max px']) for k in LAYERS},

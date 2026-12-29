@@ -32,8 +32,15 @@ enum { MAX_PARTS = 512 };          /* 32 entries are in sight at most      */
 typedef struct {
     unsigned place, record;
     short x, y, first, nth;     /* anchor; the object's first part          */
+    short lateral;              /* where it stands across the road          */
     unsigned char kind, model;  /* model: its distance level                */
 } ScenePart;
+/* The object is in the same place in both pictures. The few that walk ($81,
+ * $86) keep their lateral position in a signed byte, times 32: when it wraps,
+ * they start again from the other side of the road. */
+static inline int tg2v_same_object(const ScenePart *a, const ScenePart *b) {
+    return a->place == b->place && abs(a->lateral - b->lateral) < 4096;
+}
 typedef struct {
     int x, y;
     unsigned attr, size;
@@ -105,6 +112,7 @@ extern const GVDPRasterRow *tg2v_filter_layers;
 int tg2v_foreground_at(const GVDPRasterRow *r, int x);
 extern unsigned tg2v_wide_lines, tg2v_native_lines, tg2v_frame_margin_pixels;
 extern Picture *tg2v_from_picture, *tg2v_to_picture;
+const Scene *tg2v_nearer_scene(void);
 extern int tg2v_hide_overscan;
 extern int tg2v_highres_wanted;
 extern unsigned tg2v_hud_plane_pixels, tg2v_hud_marker_pixels, tg2v_hud_sprite_pixels;
@@ -145,7 +153,6 @@ const Scene *tg2v_scene_history(void);
 void tg2v_pairs_projection(uint32_t pc);
 void tg2v_pairs_capture(const GVDP *v, const Picture *p, const Scene *scenes);
 void tg2v_pairs_row(const Picture *p, int line);
-void tg2v_pairs_note(int sprite, int index, int partner);
 void tg2v_pairs_pieces(const Scene *mixed, int nearer_b);
 void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b);
 #endif

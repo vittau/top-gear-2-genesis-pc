@@ -11,11 +11,12 @@ const Scene *tg2v_shown;
 static int current_actor = -1, current_part = -1;
 /* The scenery behind the projection in progress ($B314). $B04C takes its kind
  * from the track's list; a car ($AFC2) passes through with kind 0. */
-static int object_open, object_first;
+static int object_open, object_first, object_lateral;
 static unsigned object_place;
 static void object_begin(void) {
     object_open = (tg2_word(g_ram, 0x187C) & 255) != 0;
     object_first = -1;
+    object_lateral = (int16_t)g_cpu.D[1];
     /* $A094..$A0AA puts the entries at camera * 16 + depth (16.16 rows),
      * always a multiple of four rows. $FF17F4 is the camera in use; it keeps
      * growing from lap to lap. */
@@ -29,7 +30,7 @@ static int object_part(void) {
     *part = (ScenePart){.place = object_place, .record = g_cpu.A[1] & 0xFFFFFF,
         .x = (short)((int16_t)g_cpu.D[1] + 128),
         .y = (short)((int16_t)g_cpu.D[2] + (int16_t)tg2_word(g_ram, 0x2452) - 128),
-        .first = (short)object_first, .kind = tg2_word(g_ram, 0x187C) & 255,
+        .first = (short)object_first, .lateral = (short)object_lateral, .kind = tg2_word(g_ram, 0x187C) & 255,
         .model = g_cpu.D[7] & 255};
     for (int i = object_first; i < index; ++i) part->nth += building.parts[i].record == part->record;
     return index;
@@ -193,15 +194,18 @@ void tg2v_prepare_actors(const GVDP *v) {
     if (!tg2v_shown) return;
     for(unsigned j=0;j<tg2v_shown->count;++j) tg2_actors_note_native(j,tg2v_shown->pieces[j].kind);
     for(unsigned i=0;i<tg2v_shown->actors.count;++i) {
+        /* Whether the game drew a whole object is a fact of its own picture:
+         * between two pictures, a sprite may cross the native edge. */
+        const Scene *s=tg2v_synthesizing && tg2v_shown->actor_part[i]>=0 ? tg2v_nearer_scene() : tg2v_shown;
         unsigned count=0,inside=0,matched=0,bad_position=0;
-        const Tg2Actor *a=&tg2v_shown->actors.actors[i];
-        for(unsigned j=0;j<tg2v_shown->count;++j) if(tg2v_shown->pieces[j].actor==(int)i) {
-            const Piece *p=&tg2v_shown->pieces[j];++count;
-            if(!tg2_actors_piece_expected(&tg2v_shown->actors,a,p->x,p->y,p->attr,p->size))++bad_position;
+        const Tg2Actor *a=&s->actors.actors[i];
+        for(unsigned j=0;j<s->count;++j) if(s->pieces[j].actor==(int)i) {
+            const Piece *p=&s->pieces[j];++count;
+            if(!tg2_actors_piece_expected(&s->actors,a,p->x,p->y,p->attr,p->size))++bad_position;
             int w=(((p->size>>2)&3)+1)*8;
             if(p->x<256 && p->x+w>0) {
                 ++inside;
-                for(unsigned k=0;k<64;++k) if(tg2v_shown->sat_piece[k]==(int)j) {++matched;break;}
+                for(unsigned k=0;k<64;++k) if(s->sat_piece[k]==(int)j) {++matched;break;}
             }
         }
         tg2_actors_note_sat(i,count,inside,matched,bad_position);
