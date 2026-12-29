@@ -1,4 +1,4 @@
-/* TG2 video: adapter (pure extraction from tg2_video.c). */
+/* Connect the game renderer to the runner video callbacks. */
 #include "tg2_video_internal.h"
 
 /* Reuse the framework's immutable presented-row seam; sprite/status work is

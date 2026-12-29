@@ -1,4 +1,4 @@
-/* TG2 video: debug (pure extraction from tg2_video.c). */
+/* Report video diagnostics through the development command server. */
 #include "tg2_video_internal.h"
 
 #ifdef GEN_ENABLE_TRACE
@@ -14,9 +14,9 @@ void tg2_video_command(int id, const char *json) {
                      "\"crop_withheld\":%u",
                      id, tg2v_enabled(), tg2v_wide_lines, tg2v_native_lines, tg2v_serial, tg2v_shown ? tg2v_shown->serial : 0,
                      tg2v_shown ? tg2v_shown->count : 0, tg2v_overflow, tg2v_matched_pieces, tg2v_margin_pieces,
-                     tg2v_frame_margin_pixels, tg2v_tg2_video_get_hud_mode(), tg2v_hud_plane_pixels, tg2v_hud_marker_pixels,
+                     tg2v_frame_margin_pixels, tg2v_get_hud_mode(), tg2v_hud_plane_pixels, tg2v_hud_marker_pixels,
                      tg2v_hud_sprite_pixels,
-                     tg2v_tg2_video_get_hide_overscan(), tg2v_presented_cropped, tg2v_crop_frames,
+                     tg2v_get_hide_overscan(), tg2v_presented_cropped, tg2v_crop_frames,
                      tg2v_crop_withheld);
     n += snprintf(out+n, sizeof out-n, ",");
     n += tg2_sky_json(out+n, sizeof out-n);
@@ -114,7 +114,7 @@ void tg2_video_highres_command(int id, const char *json) {
     }
     const Tg2RowState *captured = tg2_highres_rows();
     const unsigned *row_serial = tg2_highres_row_serial();
-    unsigned tg2v_serial = tg2_highres_serial();
+    unsigned serial = tg2_highres_serial();
     int n = snprintf(out, CAPACITY,
                      "{\"id\":%d,\"ok\":true,\"scale\":%d,\"present_scale\":%d,"
                      "\"capture_frames\":%u,\"serial\":%u,"
@@ -122,7 +122,7 @@ void tg2_video_highres_command(int id, const char *json) {
                      "\"build_frames\":%u,\"build_us\":%.3f",
                      id, tg2_highres_scale(), tg2_highres_scale(),
                      tg2_highres_capture_frames(),
-                     tg2v_serial, tg2_highres_capture_us(),
+                     serial, tg2_highres_capture_us(),
                      tg2_highres_capture_rows_done(),
                      tg2_highres_build_frames(), tg2_highres_build_us());
     if (json && strstr(json, "\"rows\"") && n > 0 && n < CAPACITY) {

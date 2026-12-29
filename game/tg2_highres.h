@@ -7,7 +7,7 @@
  *
  * S1  compact per-row capture of the picture's presentation state, paid for
  *     only when the render scale is above 1.
- * S2  the presented-height seam (engine patch 0033): a provider may compose a
+ * S2  the presented-height seam: a provider may compose a
  *     picture taller than the VDP geometry and report its height.
  * S3  the road strip rasteriser: the road rows are redrawn at N x from the
  *     game's own per-line numbers (width, centre, atlas row, palette), with
@@ -109,7 +109,7 @@ unsigned tg2_highres_capture_rows_done(void);
 double tg2_highres_build_us(void);
 unsigned tg2_highres_build_frames(void);
 
-/* Build the taller presented picture in place (engine patch 0033 seam).
+/* Build the taller presented picture in place.
  * `pixels`/`stride`/`width` describe the runner framebuffer the provider
  * owns; the row renderer has already written the 1x canvas picture into it,
  * nearest-expanded by the scale. Returns the number of complete rows written:

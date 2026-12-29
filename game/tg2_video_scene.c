@@ -1,4 +1,4 @@
-/* TG2 video: scene (pure extraction from tg2_video.c). */
+/* Match actor snapshots to the displayed sprite table. */
 #include "tg2_video_internal.h"
 
 /* Snapshots match the SAT actually displayed, rather than the CPU's next
@@ -175,13 +175,13 @@ void tg2v_prepare_actors(const GVDP *v) {
     }
 }
 void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
-                              uint32_t *out,GVDPRasterRow *free_row,unsigned short *tg2v_owners) {
+                              uint32_t *out,GVDPRasterRow *free_row,unsigned short *owners) {
     *free_row=*tg2v_filter_layers;
-    if(!free_row->display) {memset(tg2v_owners,0,nw*sizeof *tg2v_owners);memcpy(out,native,nw*sizeof *out);return;}
+    if(!free_row->display) {memset(owners,0,nw*sizeof *owners);memcpy(out,native,nw*sizeof *out);return;}
     unsigned char effect[256]={0},front[256]={0};
     unsigned char all[256]={0},all_hi[256]={0},kept[256]={0},hi[256]={0};
     int owner[256]; for(int x=0;x<nw;++x)owner[x]=-1;
-    memset(tg2v_owners,0,nw*sizeof *tg2v_owners);
+    memset(owners,0,nw*sizeof *owners);
     unsigned sat=(v->reg[5]&127)<<9;
     int link=0,on_line=0,budget=tg2v_filter_layers->width;
     for(int n=0;n<64;++n) {
@@ -208,7 +208,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                     front[x]=hi[x] && !tg2_hud_vector_tile((attr&~2047u)|(((attr&2047)+(sx/8)*(h/8)+sy/8)&2047));
                     int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
                     int tread=piece<0 && (c&15)==5 && tg2_actors_tread_sprite(attr,sz,y);
-                    tg2v_owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
+                    owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
                 }
             }
             budget-=w;if(budget<=0)break;
@@ -218,7 +218,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
     }
     int offset=((int)free_row->width-nw)/2;
     tg2_effects_strip_row(v,line,nw,free_row,front,effect);
-    tg2_actors_strip_plane_car(v,line,nw,free_row,hi,tg2v_owners,effect);
+    tg2_actors_strip_plane_car(v,line,nw,free_row,hi,owners,effect);
     /* A full no-removal reconstruction is checked against the engine's own
      * captured sprite channels, independently of colour/palette equality. */
 #ifdef GEN_ENABLE_TRACE

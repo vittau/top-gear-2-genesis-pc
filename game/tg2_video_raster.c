@@ -1,7 +1,8 @@
-/* TG2 video: raster (pure extraction from tg2_video.c). */
+/* Compose race scanlines and track rows eligible for overscan cropping. */
 #include "tg2_video_internal.h"
 
-int tg2v_synthesizing, tg2v_audit_race_frame;
+int tg2v_synthesizing;
+static int tg2v_audit_race_frame;
 /* The last picture was a qualified single-player race (set on its first row).
  * The presented-height builder and the test provider use it, not a re-check
  * of live RAM at frame end, so 2P split-screen frames stay native. */
@@ -9,7 +10,7 @@ int tg2v_last_frame_race;
 /* Only remove a band that is visibly empty in this exact presented picture:
  * the top rows when the stock window band was blanked, the bottom rows when
  * every one of their rendered pixels is the empty backdrop. */
-void tg2v_note_crop_row(int line, const uint32_t *out, int w);
+static void tg2v_note_crop_row(int line, const uint32_t *out, int w);
 static void render_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                             uint32_t *out, int w);
 static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, int nw,
@@ -33,7 +34,7 @@ static int control_counts[3], control_pieces, control_rowlist, control_twop;
 static unsigned long long control_capture_frames;
 
 /* The CONTROL row's four pieces are the 32x16 sprites whose SAT tiles are
- * exactly 0x157, 0x15F, 0x167 and 0x16F (the 0x2000 in the attribute tg2_word is
+ * exactly 0x157, 0x15F, 0x167 and 0x16F (the 0x2000 in the attribute word is
  * the priority bit). The row highlight's tiles start at 0x173, so match the
  * exact set. Count them in the live display list, so a run can prove the
  * pieces never reach the SAT. */
@@ -203,7 +204,7 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
     for (int x = 0; x < w1; ++x)
         for (int k = 0; k < scale; ++k) out[x * scale + k] = row1[x];
 }
-void tg2v_note_crop_row(int line, const uint32_t *out, int w) {
+static void tg2v_note_crop_row(int line, const uint32_t *out, int w) {
     if (line < CROP_TOP) return;              /* counted when the band is blanked */
     if (line < 224 - CROP_BOTTOM) return;
     if (!tg2v_crop_race_ok || !tg2v_crop_bottom_ok) return;
@@ -250,7 +251,7 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
     /* Presentation-only: the stock top window band carried coloured
      * window-plane artefacts that CRT overscan hid. Blank the whole band in
      * every output mode, while an inactive window keeps menu rows intact. */
-    if (tg2v_tg2_video_get_hide_overscan() && line < 8 &&
+    if (tg2v_get_hide_overscan() && line < 8 &&
         tg2v_window_at(v, line, 0) && tg2v_window_at(v, line, nw - 1)) {
         if (!tg2v_reference_pass) ++tg2v_crop_top_rows;
 
@@ -361,7 +362,7 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
         for (int x = 0; x < nw; ++x)
             tg2v_filter_foreground[origin + x] = tg2v_foreground_at(tg2v_filter_layers, offset + x);
     }
-    if (tg2v_actor_front && !tg2v_tg2_video_get_hud_mode()) {
+    if (tg2v_actor_front && !tg2v_get_hud_mode()) {
         int offset=((int)tg2v_filter_layers->width-nw)/2;
         for(int x=0;x<nw;++x) {
             int k=x+offset;

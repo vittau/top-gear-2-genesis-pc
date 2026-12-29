@@ -101,7 +101,7 @@ static const Tg2Option s_options[] = {
       "Physics and sound keep stock timing. Off restores the stock rate. "
       "Changes take effect from the next race.",
       "Enabled (60 pictures/s)", "Disabled (stock rate)",
-      1, &s_race60, TG2_OPT_BOOL, NULL, NULL, 0, NULL },
+      1, &s_race60, TG2_OPT_BOOL, NULL, NULL, 0, NULL, 0, 0, 0 },
     { 3, "Mods", "hud", "mods.hud", "placement",
       "HUD", "HUD at edges", "Presentation",
       "Centered keeps the widescreen HUD with the car and effects. Edges "
@@ -109,7 +109,7 @@ static const Tg2Option s_options[] = {
       "Only meaningful while widescreen is on.",
       NULL, NULL,
       0, &s_hud_edges, TG2_OPT_CHOICE, s_hud_choices, s_hud_labels, 2,
-      tg2_video_set_hud_mode },
+      tg2_video_set_hud_mode, 0, 0, 0 },
     { 4, "Mods", "overscan", "mods.overscan", "hidden",
       "Hide overscan", "Hide overscan", "Presentation",
       "Crops the empty bands a CRT hid in overscan: the eight-row window band at "
@@ -119,7 +119,7 @@ static const Tg2Option s_options[] = {
       "simulation is unchanged. Off shows the stock bands.",
       "Cropped", "Shown",
       1, &s_hide_overscan, TG2_OPT_BOOL, NULL, NULL, 0,
-      tg2_video_set_hide_overscan },
+      tg2_video_set_hide_overscan, 0, 0, 0 },
     { 6, "Mods", "skies", "mods.skies", "enabled",
       "SKY GRADIENTS", "SKY GRADIENTS", "Presentation",
       "Add a soft vertical sky gradient using each track's own sky colour, "
@@ -127,7 +127,7 @@ static const Tg2Option s_options[] = {
       "Changes take effect immediately. Off keeps the original flat skies.",
       "ON", "OFF",
       0, &s_gradient_skies, TG2_OPT_BOOL, NULL, s_switch_labels, 2,
-      tg2_video_set_gradient_skies },
+      tg2_video_set_gradient_skies, 0, 0, 0 },
     { 7, "Mods", "titlemusic", "mods.titlemusic", "alternate",
       "ALT TITLE MUSIC", "ALT TITLE MUSIC", "Sound",
       "Play another song on the title screen: a complete tune that is on the "
@@ -135,7 +135,7 @@ static const Tg2Option s_options[] = {
       "immediately. Off keeps the original title theme.",
       "ON", "OFF",
       0, &s_alt_title, TG2_OPT_BOOL, NULL, s_switch_labels, 2,
-      tg2_audio_set_alt_title },
+      tg2_audio_set_alt_title, 0, 0, 0 },
     { 5, "Sound", "racesound", "mods.racesound", "mode",
       "RACE SOUND", "RACE SOUND", "Sound",
       "Stock Top Gear 2 races play either music or sound effects. Both runs "
@@ -143,7 +143,7 @@ static const Tg2Option s_options[] = {
       "engine also runs. The in-game SOUND menu offers the same choice.",
       NULL, NULL,
       0, &s_racesound, TG2_OPT_CHOICE, s_sound_choices, s_sound_labels, 3,
-      apply_race_sound },
+      apply_race_sound, 0, 0, 0 },
     /* Music and sound effects are separate faders. The split is by *writer*
      * (see docs/AUDIO.md): the resident Z80 music driver is music; the 68K
      * FM/PSG engine and the race SFX PCM image are sound effects. 100% is the
@@ -623,6 +623,7 @@ static const Tg2Option *option_by_identity(const char *package,
 static int tg2_option_get(void *ctx, const char *package, const char *feature,
                           int i, RecompLauncherCModOption *out)
 {
+    (void)ctx;
     const Tg2Option *o = option_by_identity(package, feature);
     if (o) {
         if (!out || i != 0) return 0;

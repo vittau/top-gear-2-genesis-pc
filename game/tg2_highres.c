@@ -3,7 +3,7 @@
  *
  * S1  compact per-row capture of the picture's presentation state, paid for
  *     only when the render scale is above 1.
- * S2  the presented-height seam (engine patch 0033), used by the builder.
+ * S2  the presented-height seam, used by the builder.
  * S3  the road strip rasteriser: road rows are redrawn at N x from the game's
  *     own per-line width/centre/atlas/palette numbers: fitted silhouettes,
  *     analytic coverage on every colour boundary of the road.
@@ -76,6 +76,7 @@ static uint32_t s_reference[TG2_HIGHRES_ROWS][4096];
 void tg2_highres_capture_actors(int line,const unsigned char *foreground,
     const unsigned char *occluder,const unsigned short *front,
     const uint32_t *reference,int width,int actor_free) {
+    (void)foreground;
     if(line<0 || line>=TG2_HIGHRES_ROWS || width>4096)return;
     memcpy(s_actor_occluder[line],occluder,width);
     memcpy(s_actor_front[line],front,width*sizeof *front);
@@ -798,7 +799,6 @@ static void paint_road_row(int src, int j, int scale, int w1, int native_w,
                            const RowPlan *p, uint32_t *row, const uint32_t *native_row, int filtered) {
     const RoadRuns *runs = p->runs;
     const RoadRow *m = &s_road[src];
-    int origin = (w1 - native_w) / 2;
     /* Sub-row centre relative to the native row's centre, in rows. */
     double t = ((double)j + 0.5) / (double)scale - 0.5;
     int nb = t < 0 ? src - 1 : src + 1;
@@ -908,9 +908,13 @@ static void paint_road_row(int src, int j, int scale, int w1, int native_w,
         double moved = fabs(el - own_l) > fabs(er - own_r) ? fabs(el - own_l) : fabs(er - own_r);
         for (int i = 1; i < runs->count; ++i)
             moved = fmax(moved, fabs(q[i]-p->edge[i]));
+        int origin = (w1 - native_w) / 2;
         nx_measure(a, runs, p->colour, row, native_row, scale, w1, origin, native_w,
                    (int)ceil(moved) + 1, m->centre, q);
     }
+#else
+    (void)native_w;
+    (void)native_row;
 #endif
 }
 
@@ -1025,6 +1029,9 @@ static void filter_native(uint32_t *pixels, int stride, int w1, int scale,
 
 int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
                       int native_w, int native_h, int first, int last) {
+#ifndef GEN_ENABLE_TRACE
+    (void)frame;
+#endif
     int scale = tg2_highres_scale();
     if (scale <= 1 || !pixels || width <= 0 || stride < width)
         return 0;

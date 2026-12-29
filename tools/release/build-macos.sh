@@ -8,7 +8,7 @@
 # Release profile: Release, native IPO on, TCP debug server and reverse-debug
 # rings disabled, SDL2 linked statically from the pinned source tree. The
 # payload is TG2Recomp.app (Contents/MacOS binary, Contents/Resources assets)
-# plus README.txt; engine patch 0007 searches the folder containing the .app
+# plus README.txt; the engine searches the folder containing the .app
 # for a dropped cartridge and keeps user data there when writable.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)

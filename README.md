@@ -332,6 +332,9 @@ git clone --recursive https://github.com/vittau/top-gear-2-genesis-pc.git
 cd top-gear-2-genesis-pc
 ```
 
+For development, install the Python tools in a virtual environment with `python -m pip install -r tools/requirements.txt`.
+After building, run `python tools/run_tests.py` to see each test result and any missing prerequisites.
+
 ### Linux (x86_64)
 
 Requirements: Git, Python 3, CMake 3.19+, Ninja, a C11/C++17 compiler, and

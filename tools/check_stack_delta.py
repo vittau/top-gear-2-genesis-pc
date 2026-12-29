@@ -29,7 +29,7 @@ Exit codes: 0 all accounted, 1 mismatches, 2 environment error.
 Requires capstone: `python3 -m venv /tmp/dis-venv && /tmp/dis-venv/bin/pip
 install capstone` (the same dependency as tools/disasm_tg2.py). Run it after
 every regeneration, and always after touching the code generator's stack
-bookkeeping or `patches/segagenesisrecomp/core-0004-exact-stack-delta.patch`.
+bookkeeping or `patches/segagenesisrecomp/core-0001-dispatch-pushed-rts-targets-with-exact-stack-deltas.patch`.
 """
 from __future__ import annotations
 

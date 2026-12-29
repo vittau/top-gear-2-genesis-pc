@@ -1,7 +1,7 @@
-/* TG2 video: world (pure extraction from tg2_video.c). */
+/* Extend world planes, windows and HUD elements into widescreen margins. */
 #include "tg2_video_internal.h"
 
-int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
+static int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
 unsigned tg2v_pixel(const GVDP *v, unsigned base, int x, int y, unsigned *attr) {
     int wt = tg2v_tiles(v->reg[16] & 3), ht = tg2v_tiles((v->reg[16] >> 4) & 3);
     unsigned a = tg2_word(v->vram, base + (((y >> 3) & (ht - 1)) * wt + ((x >> 3) & (wt - 1))) * 2);
@@ -66,7 +66,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                     uint32_t *out, int w) {
     /* Edges moves the instruments. At N x their recognised tiles are also
      * lifted off the native picture and redrawn as vectors (tg2_hud.c). */
-    int edges = tg2v_tg2_video_get_hud_mode() && w > nw;
+    int edges = tg2v_get_hud_mode() && w > nw;
     int vector = tg2_highres_scale() > 1 && !tg2v_reference_pass && tg2v_actor_front && tg2_hud_active();
     if ((!edges && !vector) || nw != 256)
         return;
@@ -236,8 +236,9 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
  * authored panorama detail that must keep its ordinary continuation. */
 int tg2v_window_at(const GVDP *v, int line, int x) {
     unsigned wx = v->reg[17], wy = v->reg[18];
-    return ((wy & 128) ? line >= (wy & 31) * 8 : line < (wy & 31) * 8) ||
-           ((wx & 128) ? x >= (wx & 31) * 16 : x < (wx & 31) * 16);
+    unsigned row = (unsigned)line, column = (unsigned)x;
+    return ((wy & 128) ? row >= (wy & 31) * 8 : row < (wy & 31) * 8) ||
+           ((wx & 128) ? column >= (wx & 31) * 16 : column < (wx & 31) * 16);
 }
 static int edge_solid(const uint32_t *native, int nw, int side) {
     int edge = side ? nw - 1 : 0, step = side ? -1 : 1;
