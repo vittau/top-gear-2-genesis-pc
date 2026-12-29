@@ -1,6 +1,6 @@
 # Engine, core and UI patches
 
-The parent repository pins remain upstream commits. These 19 area patches apply
+The parent repository pins remain upstream commits. These 20 area patches apply
 in place in sorted order: numbered files target `segagenesisrecomp/`, `core-*`
 its nested `external/m68k-recomp-core/`, and `ui-*` targets `recomp-ui/`.
 No submodule branch is pushed and no submodule pin is changed.
@@ -26,6 +26,7 @@ No submodule branch is pushed and no submodule pin is changed.
 | `0015-save-the-both-effects-chip-in-quickstates-and-rewinds.patch` | Carry the BOTH-mode effects chip in quickstates and rewinds, as an optional trailer that older states simply do not have, so a race loaded from a menu keeps its engine sound. |
 | `0016-add-game-owned-runtime-menu-actions.patch` | Let a game own ACTION rows in the in-game menu (a second press plus a report line), so pages like TG2's CHEATS can rewrite state without the runner knowing game policy. |
 | `0017-let-a-game-owned-render-scale-change-without-a-restart.patch` | Keep the engine HD path and the renderer driver independent of a scale the game draws and can change live, drop "(restart)" from its row, and let the input-script `OPTION` directive set engine rows. |
+| `0018-offer-vsync-near-the-guest-rate-and-let-the-display-set-the-pace.patch` | Add a V-SYNC row (off by default) that removes tearing on a display near the guest rate: the display sets the pace there and the deadline pacer stays as the speed limit. |
 | `core-0001-dispatch-pushed-rts-targets-with-exact-stack-deltas.patch` | Account every guest stack adjustment before choosing a normal return or a computed tail dispatch. |
 | `ui-0001-apply-runtime-layout-policy-and-wrap-help-footers.patch` | Share explicit section policy across both menu backends and reserve measured software help height above settings rows. |
 
