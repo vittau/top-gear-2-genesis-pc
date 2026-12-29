@@ -34,3 +34,6 @@ floor_unsafe.toml
 # Python
 __pycache__/
 *.pyc
+
+# macOS Finder metadata
+.DS_Store
