@@ -57,6 +57,7 @@ static int object_part(void) {
         .first = (short)object_first, .lateral = (short)object_lateral, .kind = tg2_word(g_ram, 0x187C) & 255,
         .model = g_cpu.D[7] & 255};
     for (int i = object_first; i < index; ++i) part->nth += building.parts[i].record == part->record;
+    part->foot = (short)(part->kind == 0x8A && index > object_first ? object_first + 1 + (part->nth & 1) : object_first);
     return index;
 }
 unsigned tg2v_serial, tg2v_overflow, tg2v_matched_pieces, tg2v_margin_pieces;

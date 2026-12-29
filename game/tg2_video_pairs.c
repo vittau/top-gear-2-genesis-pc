@@ -118,7 +118,7 @@ static const ScenePart *counterpart(const Scene *s, const ScenePart *own) {
         const ScenePart *q = &s->parts[i];
         if (!tg2v_same_object(q, own)) continue;
         if (q->record == own->record && q->nth == own->nth && q->model == own->model) return q;
-        if (q->first == (int)i) anchor = q;
+        if (tg2v_same_foot(own, s->parts, (int)i)) anchor = q;
     }
     return anchor;
 }
@@ -133,7 +133,7 @@ static void check(int layer, const Scene *near, const Scene *far, int part, int 
     int far_x = x, far_y = y;
     if (other) {
         const ScenePart *from = own;
-        if (other->record != own->record || other->nth != own->nth || other->model != own->model) from = &near->parts[own->first];
+        if (other->record != own->record || other->nth != own->nth || other->model != own->model) from = &near->parts[own->foot];
         far_x += other->x - from->x;
         far_y += other->y - from->y;
     }

@@ -140,7 +140,7 @@ static void put_word(unsigned char *p, unsigned a, unsigned x) {
  * found in the other picture by its place on the track, never by its tiles:
  * in a row of equal trees, one reaches the size the next has just left. A
  * part keeps its own counterpart (a pole's head rises over its shaft); when
- * the object changed size, all of it follows the anchor. An object that is
+ * the object changed size, all of it follows its foot. An object that is
  * not in the other picture stays where the nearer one has it. */
 static struct { short x, y, partner; } part_shift[MAX_PARTS];   /* partner: the same part at any size, or -1 */
 static void mix_parts(const Scene *a, const Scene *b) {
@@ -150,12 +150,12 @@ static void mix_parts(const Scene *a, const Scene *b) {
         for (unsigned j = 0; j < b->part_count && !to; ++j) {
             const ScenePart *q = &b->parts[j];
             if (!tg2v_same_object(q, from)) continue;
-            if (q->first == (int)j) anchor = q;
+            if (tg2v_same_foot(from, b->parts, (int)j)) anchor = q;
             if (q->record != from->record || q->nth != from->nth) continue;
             part_shift[i].partner = (short)j;
             if (q->model == from->model) to = q;
         }
-        if (!to) { from = &a->parts[from->first]; to = anchor; }
+        if (!to) { from = &a->parts[from->foot]; to = anchor; }
         part_shift[i].x = (short)(to ? mix(from->x, to->x) - from->x : 0);
         part_shift[i].y = (short)(to ? mix(from->y, to->y) - from->y : 0);
     }
