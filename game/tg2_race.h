@@ -19,10 +19,16 @@ static inline int tg2_race_audio_policy_frozen(void) {
     return tg2_ram16(TG2_RACE_VINT_VECTOR + 2u) == TG2_RACE_VINT;
 }
 
+/* The race owns its state through countdown, pauses and fades in both
+ * player modes, including while its V-int temporarily installs BUSY. */
+static inline int tg2_race_in_progress(void) {
+    unsigned target = tg2_ram32(TG2_RACE_VINT_VECTOR);
+    return target == TG2_RACE_VINT || target == TG2_RACE_VINT_BUSY;
+}
+
 /* Simulation eligibility for 60-fps interpolation, not sound ownership. */
 static inline int tg2_race_tick_active(void) {
-    unsigned target = tg2_ram32(TG2_RACE_VINT_VECTOR);
-    return (target == TG2_RACE_VINT || target == TG2_RACE_VINT_BUSY)
+    return tg2_race_in_progress()
         && tg2_ram16(0xFF22FAu) == 0
         && (int16_t)tg2_ram16(0xFF1866u) >= 0
         && tg2_ram16(0xFF189Eu) == 0;

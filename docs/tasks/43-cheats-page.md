@@ -183,7 +183,7 @@ grown to 32 entries. Recorded in `patches/segagenesisrecomp/README.md`.
    `1,023,000` both players, parts `Level 3`, paints stock; apply with the two
    presses; read back every address above; compare the generated password with
    the Python codec; capture the page.
-3. `--race`: apply during a live race to prove the refusal, with the RAM
+3. `--race`, `--countdown`, `--two-player`: APPLY now only arms during any race, with the RAM
    snapshot unchanged before and after.
 4. `--hash-frames 60 --max-frames 400`: the canonical Off hashes.
 5. `--start`: arm on the title screen, let the route start a race, and check

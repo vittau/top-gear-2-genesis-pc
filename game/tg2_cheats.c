@@ -210,7 +210,7 @@ static void ram_write32(unsigned address, unsigned value)
     ram_write16(address + 2u, value & 0xFFFFu);
 }
 
-static void write_parts(unsigned base, int player, int paint)
+static void write_parts(unsigned base, int paint)
 {
     for (int i = 0; i < 8; ++i)
         ram_write8(base + (unsigned)i, (unsigned)s_parts);
@@ -225,14 +225,14 @@ static void write_state(void)
     ram_write32(RAM_RACE_DESC, tg2_mem32(ROM_RACE_TABLE + (unsigned)index * 4));
     ram_write16(RAM_DIFFICULTY, (unsigned)s_difficulty);
     ram_write16(RAM_MONEY_P1, (unsigned)s_money);
-    write_parts(RAM_PARTS_P1, 0, s_paint);
+    write_parts(RAM_PARTS_P1, s_paint);
     ram_write16(RAM_MONEY_P2, (unsigned)s_money2);
-    write_parts(RAM_PARTS_P2, 1, s_paint2);
+    write_parts(RAM_PARTS_P2, s_paint2);
     /* RAM_TWO_PLAYERS is intentionally untouched: the setup carousel owns
      * the 1P/2P choice (docs/tasks/43-cheats-page.md). */
 }
 
-static int apply(void)
+static void apply(void)
 {
     /* Arm first, always: the hook installs the state at the next race load,
      * so arming during a race is safe and the menu never has to refuse.
@@ -246,7 +246,6 @@ static int apply(void)
                     "money %d/%d parts %d password %s\n",
             s_country, s_slot, s_difficulty, s_money, s_money2, s_parts,
             s_password);
-    return 1;
 }
 
 /* What the footer reports. The generated password goes to the log instead:

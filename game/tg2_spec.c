@@ -51,8 +51,8 @@ static void tg2_frame_pre(uint64_t frame_count)
     int live = tg2_race_tick_active();
     if (live && !s_race_live) s_race60 = tg2_race60_requested();
     s_race_live = live;
-    /* The CHEATS page refuses to rewrite state while a race reads it. */
-    tg2_cheats_frame_pre(live);
+    /* APPLY only arms the next load while either player's race is in progress. */
+    tg2_cheats_frame_pre(tg2_race_in_progress());
     tg2_video_frame(frame_count, live && s_race60);
 }
 
