@@ -733,6 +733,9 @@ void tg2_hud_reset(void) {
     s_vram_valid = 0;
     s_notes = 0;
     memset(s_state, 0xFF, sizeof s_state);
+    /* The surfaces are laid out in output pixels of one render scale. A piece
+     * only clears its own area, so art of another scale must go here. */
+    for (int s = 0; s < SURFACES; ++s) memset(s_surf[s].px, 0, sizeof s_surf[s].px);
 }
 void tg2_hud_prepare(const GVDP *v) {
     s_notes = 0;

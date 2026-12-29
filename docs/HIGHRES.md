@@ -2,10 +2,9 @@
 
 **Implementation status:** S1/S2 were implemented and verified by task 31
 (§12); S3 implementation and local technical qualification are complete as
-task 33 (§13), with owner visual approval on 2026-11-10. S4–S7 remain planned,
-apart from the minimum experimental scale control already included in S3.
-Detailed sprites/HUD/plane-A work, full N× + 60 fps qualification, live scale
-switching and future NTSC exclusion retain the limitations listed in §13.5.
+task 33 (§13), with owner visual approval on 2026-11-10. S4 (§14, §15), S5
+(§16) and S7 (§8: a resolution change applies at the next race start) are done.
+S6 (full N× + 60 fps qualification), S8 and the NTSC exclusion remain open.
 
 **Task 29 — research and design.** The original stock-ROM findings and design
 follow below; current implementation results, costs, comparisons and the
@@ -858,15 +857,32 @@ because of its high complexity.
 - **Check:** `tg2_replay_route.py` + `compare_race_replay.py` pair (as in
   `FRAMERATE.md`), adapted to N× capture.
 
-### S7 — Option surface, UI text, presentation interactions
+### S7 — Changing the resolution without a restart (done, 2026-12-29)
 
-- Launcher Mods row and overlay row ("Render scale 1×/2×/3×/4×"), settings
-  persistence, `settings.ini` docs; NTSC mutual exclusion note; scanline stage
-  note; adaptive width clamps at N×; live switching behaviour (apply on next
-  race start, like the 60 fps latch).
-- Acceptance: option round-trips through settings.ini and both UIs; at 1× the
-  row is a no-op; screenshots at every scale; the launcher text lists the cost
-  caveat; NTSC cannot be enabled with scale > 1.
+- **When.** The option is latched on the frame the race V-int vector appears
+  (`tg2_frame_pre`, `game/tg2_spec.c`), before the first race picture, in 1P and
+  2P races. That race keeps its scale through countdown, pauses and fades; a
+  change made meanwhile waits for the next race. Menus are always drawn at 1×.
+- **What is dropped.** A changed scale runs `tg2_video_reset()`: row captures,
+  actor art, effects, 60-fps pictures. The HUD surfaces are the only art kept
+  in output pixels, so `tg2_hud_reset()` also clears them. The framebuffer and
+  texture only grow and are shared by all scales. An unchanged scale costs one
+  comparison per race.
+- **State loads and rewind.** They replace the whole picture and clear the same
+  caches, so no picture mixes scales. Going from a menu into a race is a race
+  start and takes the option's value; going from one race into another keeps
+  the scale in force, as the 60 fps option does.
+- **Engine.** Patch `0017`: the launch value no longer arms the engine's own HD
+  path or selects OpenGL, which a live change could not undo. All scales use
+  the platform's default renderer, as 1× did.
+- `TG2_HIGHRES_SCALE` still overrides the option. The NTSC exclusion is not
+  built (owner-paused).
+- **Check:** `tools/check_scale_switch.py {races,states,rewind,memory}`
+  compares every picture with sessions launched at each scale.
+  2026-12-29: 79,597 pictures of a 1×/4×/2×/3×/1× session, the option set in the
+  menus and again inside the races, with no difference; WAV and guest RAM equal
+  at every scale; `states` also clean under AddressSanitizer. Software and Metal
+  window output was compared once by hand. Windows, Linux and the Deck were not run.
 
 ### S8 — Perf gates and platform defaults
 
@@ -1000,7 +1016,7 @@ taller picture is a temporary test provider that a test must switch on.
 
 | Piece | Where | What |
 |---|---|---|
-| Render scale | `game/tg2_highres.c`, `tg2_highres_scale()` | the single place the port reads the scale from. Default 1; `TG2_HIGHRES_SCALE=1..4` overrides it for captures. S7 replaces the `requested` source with the engine's "Internal resolution" value (decision 4). No `settings.ini` key, no launcher/overlay row. |
+| Render scale | `game/tg2_highres.c`, `tg2_highres_scale()` | the single place the port reads the scale from. Default 1; `TG2_HIGHRES_SCALE=1..4` overrides it for captures. The source is the engine's "Internal resolution" value (decision 4), latched at each race start (S7). |
 | Compact row capture | `tg2_highres_capture_row()`, `Tg2RowState` | 165 bytes per row: `reg[24]`, `vsram[2]`, `cram[64]`, `hscroll[2]`, `bank[2]`, `width_k`, `flags`. 203 rows per race picture (37 KB). Captured only when the scale is above 1 — the stock path pays nothing. |
 | Row classification | `flags` / `width_k` | `road`, `ground` (atlas Y 432..447), `panorama` (448..511), `window`, `bank1`; `width_k` is the atlas row normalised into its authored pair family (§1.4), `-1` for non-road rows. `bank[0]`/`bank[1]` come from a bounded left/right edge probe of the live name table, so they are the palette bank actually drawn, not a lookup table. |
 | Presented-height seam | engine patch 0033, `GameVideo.present_frame` | called once per completed frame, after every native row and before the presented-window crop; the provider rewrites the runner framebuffer in place and returns the number of complete rows it wrote. The crop, `[FBHASH]`, screenshots, the runtime overlay, the logical canvas and the texture upload all use that height. |
@@ -1182,8 +1198,7 @@ Linear Off retains the accepted nearest art and unchanged analytic road.
   game-owned vocabulary: `1x (off)`, `2x`, `3x`, `4x`, an experimental
   description in the VIDEO menu and a note in the launcher, still stored as
   `settings.ini` `internal_scale`. Default 1×. `TG2_HIGHRES_SCALE` remains the
-  capture-only override. The value is read once, so a change applies on the next
-  launch (the row says so). NTSC will be refused at scale > 1 when task 28
+  capture-only override. A change applies at the next race start (S7, §8). NTSC will be refused at scale > 1 when task 28
   lands; the slot is noted, nothing is built.
 - **Widescreen 2P** stays native (decision 7): `race()` fails while
   `$FF189E != 0`, so the builder declines every 2P picture; the qualification compares the actual 1× and 4×
@@ -1389,8 +1404,7 @@ completed S3 qualification.
 - **60 fps combined with N×** has only a short smoke/audit in the inherited
   evidence (`build/hr/drive/auckland-scale2-60/`); full temporal/sub-line
   qualification belongs to S6. Stock 1× 60 fps is covered by G3.
-- **Live switching** waits for S7 (the option explicitly applies next launch).
-  NTSC exclusion is reserved for task 28; there is no NTSC option to gate yet.
+- **Live switching** is done (S7, §8). NTSC exclusion is reserved for task 28; there is no NTSC option to gate yet.
 - **Owner visual approval:** on 2026-11-10 the owner reviewed the five curated
   straight, curve, hill, rain and tunnel comparisons and approved their look
   ("Está ótimo"). This approves the S3 visuals shown; the other limitations
