@@ -79,7 +79,8 @@ def check_linux(artifacts, work):
     with tarfile.open(tarball, "r:gz") as archive:
         archive.extractall(tarball_root, filter="data")
     verify(os.path.join(tarball_root, "TG2Recomp-linux-x86_64"),
-           "TG2Recomp", "assets", "licenses", "README.txt")
+           "TG2Recomp", "assets", "licenses", "README.txt",
+           "recomplauncher.json")
 
     appimage_root = os.path.join(work, "appimage")
     os.makedirs(appimage_root)
@@ -88,7 +89,7 @@ def check_linux(artifacts, work):
                    check=True, stdout=subprocess.DEVNULL)
     verify(os.path.join(appimage_root, "squashfs-root"),
            "usr/bin/TG2Recomp", "usr/bin/assets", "usr/bin/licenses",
-           "usr/bin/README.txt")
+           "usr/bin/README.txt", "recomplauncher.json")
     return {"TG2Recomp-linux-x86_64.tar.gz": tarball,
             "TG2Recomp-x86_64.AppImage": appimage}
 
@@ -102,12 +103,14 @@ def check_macos(artifacts, out, work):
         with zipfile.ZipFile(archive_path) as archive:
             archive.extractall(extracted)
         verify(extracted, "README.txt", "TG2Recomp.app/Contents/Info.plist",
-               "TG2Recomp.app/Contents/MacOS/TG2Recomp")
+               "TG2Recomp.app/Contents/MacOS/TG2Recomp",
+               "recomplauncher.json")
         return {"TG2Recomp-macos.zip": archive_path}
 
     # Fallback for an older artifact layout: zip the staged bundle ourselves.
     staged = os.path.join(directory, "TG2Recomp-macos")
-    verify(staged, "README.txt", "TG2Recomp.app/Contents/MacOS/TG2Recomp")
+    verify(staged, "README.txt", "TG2Recomp.app/Contents/MacOS/TG2Recomp",
+           "recomplauncher.json")
     destination = os.path.join(out, "TG2Recomp-macos.zip")
     zip_directory(staged, destination, ".")
     return {"TG2Recomp-macos.zip": destination}
@@ -120,7 +123,8 @@ def check_windows(artifacts, out):
     root = directory
     if not os.path.isfile(os.path.join(root, "TG2Recomp.exe")):
         root = os.path.join(directory, "TG2Recomp-windows-x64")
-    verify(root, "TG2Recomp.exe", "assets", "licenses", "README.txt")
+    verify(root, "TG2Recomp.exe", "assets", "licenses", "README.txt",
+           "recomplauncher.json")
     destination = os.path.join(out, "TG2Recomp-windows-x64.zip")
     zip_directory(root, destination, "TG2Recomp-windows-x64")
     return {"TG2Recomp-windows-x64.zip": destination}

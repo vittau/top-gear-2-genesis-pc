@@ -1,0 +1,148 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "vittau/top-gear-2-genesis-pc",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Top Gear 2 (USA) ROM for the Sega Genesis. The Super Nintendo version doesn't work.",
+      "help": "An uncompressed 1 MB dump, CRC32 BD3074D2.",
+      "formats": [{ "type": "file", "extensions": ["bin", "md", "gen"] }],
+      "dumps": [{ "name": "USA (Genesis)", "size": 1048576, "crc32": "bd3074d2" }]
+    }
+  ],
+  "start": {
+    "program": ["TG2Recomp.exe", "TG2Recomp.app", "TG2Recomp-x86_64.AppImage", "TG2Recomp"],
+    "args": ["{input:game}"],
+    "env": { "GENESIS_USER_DIR": "{data}" },
+    "opens": "game"
+  },
+  "saves": ["{data}/native_save_*", "{data}/settings.ini"],
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{data}/settings.ini" }] }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen", "label": "Window", "group": "Video",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Borderless", "set": { "video/fullscreen": "1" } },
+        { "label": "Exclusive", "set": { "video/fullscreen": "2" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Video",
+      "help": "Shows more of the road and scenery. Adaptive fits your window or screen.",
+      "choices": [
+        { "label": "Off (4:3)", "set": { "mods.widescreen/enabled": "0" } },
+        { "label": "Adaptive", "set": { "mods.widescreen/enabled": "1", "mods.widescreen/aspect": "fit" } },
+        { "label": "16:9", "set": { "mods.widescreen/enabled": "1", "mods.widescreen/aspect": "16:9" } },
+        { "label": "21:9", "set": { "mods.widescreen/enabled": "1", "mods.widescreen/aspect": "21:9" } },
+        { "label": "32:9", "set": { "mods.widescreen/enabled": "1", "mods.widescreen/aspect": "32:9" } }
+      ],
+      "defaults": { "mods.widescreen/enabled": "1", "mods.widescreen/aspect": "fit" }
+    },
+    {
+      "id": "race60", "label": "60 FPS Races", "group": "Video",
+      "help": "Smoother races, with 50 ms of added display delay. Off is the original rate.",
+      "choices": [
+        { "label": "Off", "set": { "mods.race60/enabled": "0" } },
+        { "label": "On", "set": { "mods.race60/enabled": "1" } }
+      ],
+      "defaults": { "mods.race60/enabled": "1" }
+    },
+    {
+      "id": "scale", "label": "Internal Resolution", "group": "Video",
+      "help": "Experimental above 1x: redraws the road, scenery, cars and HUD in high resolution.",
+      "choices": [
+        { "label": "1x (Original)", "set": { "video/internal_scale": "1" } },
+        { "label": "2x", "set": { "video/internal_scale": "2" } },
+        { "label": "3x", "set": { "video/internal_scale": "3" } },
+        { "label": "4x", "set": { "video/internal_scale": "4" } }
+      ],
+      "defaults": { "video/internal_scale": "1" }
+    },
+    {
+      "id": "hud", "label": "HUD Position", "group": "Video",
+      "when": { "mods.widescreen/enabled": "1" },
+      "choices": [
+        { "label": "Centered", "set": { "mods.hud/placement": "centered" } },
+        { "label": "Screen Edges", "set": { "mods.hud/placement": "edges" } }
+      ],
+      "defaults": { "mods.hud/placement": "centered", "mods.widescreen/enabled": "1" }
+    },
+    {
+      "id": "overscan", "label": "Hide Overscan", "group": "Video",
+      "help": "Removes the empty bands above and below the race that old TVs hid.",
+      "choices": [
+        { "label": "Off", "set": { "mods.overscan/hidden": "0" } },
+        { "label": "On", "set": { "mods.overscan/hidden": "1" } }
+      ],
+      "defaults": { "mods.overscan/hidden": "1" }
+    },
+    {
+      "id": "skies", "label": "Sky Gradients", "group": "Video",
+      "help": "Adds a soft gradient to each track's flat sky.",
+      "choices": [
+        { "label": "Off", "set": { "mods.skies/enabled": "0" } },
+        { "label": "On", "set": { "mods.skies/enabled": "1" } }
+      ],
+      "defaults": { "mods.skies/enabled": "0" }
+    },
+    {
+      "id": "linear", "label": "Linear Filter", "group": "Video",
+      "help": "Softens the pixels when the picture is enlarged.",
+      "choices": [
+        { "label": "Off", "set": { "video/linear_filter": "0" } },
+        { "label": "On", "set": { "video/linear_filter": "1" } }
+      ],
+      "defaults": { "video/linear_filter": "0" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Video",
+      "help": "Prevents tearing, with a little more display delay.",
+      "choices": [
+        { "label": "Off", "set": { "video/vsync": "0" } },
+        { "label": "On", "set": { "video/vsync": "1" } }
+      ],
+      "defaults": { "video/vsync": "0" }
+    },
+    {
+      "id": "racesound", "label": "Race Sound", "group": "Sound",
+      "help": "The original plays effects or music in a race. Both plays them together.",
+      "choices": [
+        { "label": "Sound Effects", "set": { "mods.racesound/mode": "sfx" } },
+        { "label": "Music", "set": { "mods.racesound/mode": "music" } },
+        { "label": "Both", "set": { "mods.racesound/mode": "both" } }
+      ],
+      "defaults": { "mods.racesound/mode": "sfx" }
+    },
+    {
+      "id": "musicvol", "label": "Music Volume", "group": "Sound",
+      "slider": { "key": "mods.musicvol/level", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "mods.musicvol/level": "100" }
+    },
+    {
+      "id": "sfxvol", "label": "Effects Volume", "group": "Sound",
+      "slider": { "key": "mods.sfxvol/level", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "mods.sfxvol/level": "100" }
+    },
+    {
+      "id": "titlemusic", "label": "Alternate Title Music", "group": "Sound",
+      "help": "Plays a complete song that is on the cartridge but that the original never uses.",
+      "choices": [
+        { "label": "Off", "set": { "mods.titlemusic/alternate": "0" } },
+        { "label": "On", "set": { "mods.titlemusic/alternate": "1" } }
+      ],
+      "defaults": { "mods.titlemusic/alternate": "0" }
+    }
+  ],
+  "exit_codes": {
+    "1": "The game couldn't start. Check that your copy is the Top Gear 2 (USA) ROM for the Sega Genesis: the Super Nintendo version and other regions don't work."
+  },
+  "system": {
+    "linux": { "glibc": "2.35" },
+    "macos": { "version": "11.0" }
+  }
+}

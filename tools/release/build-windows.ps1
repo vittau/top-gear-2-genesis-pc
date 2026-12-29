@@ -64,7 +64,8 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 if ($LASTEXITCODE) { throw 'Release staging failed' }
 
 & python "$repo/tools/release/verify_artifact.py" --dir $stage `
-    --require 'TG2Recomp.exe' --require 'assets' --require 'licenses' --require 'README.txt'
+    --require 'TG2Recomp.exe' --require 'assets' --require 'licenses' --require 'README.txt' `
+    --require 'recomplauncher.json'
 if ($LASTEXITCODE) { throw 'Release verification failed' }
 
 Write-Host "Built $stage"

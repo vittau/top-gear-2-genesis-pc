@@ -97,6 +97,7 @@ python3 "$repo/tools/release/stage_payload.py" \
     --minimum-system-version 11.0
 python3 "$repo/tools/release/verify_artifact.py" --dir "$stage" \
     --require README.txt \
+    --require recomplauncher.json \
     --require "$app/Contents/Info.plist" \
     --require "$app/Contents/MacOS/TG2Recomp" \
     --require "$app/Contents/Resources/assets" \
@@ -111,13 +112,14 @@ if otool -L "$stage/$app/Contents/MacOS/TG2Recomp" \
     exit 1
 fi
 
-# macOS artifact: the .app plus the end-user README in one zip. Zip keeps the
+# macOS artifact: the .app, the end-user README and the RecompLauncher setup
+# file in one zip. Zip keeps the
 # executable bit and the bundle directory structure; the staged folder stays
 # available for inspection in the CI artifact.
 rm -f "$out/TG2Recomp-macos.zip"
 out_abs="$(cd "$out" && pwd)"
 [ -d "$stage/$app" ] && [ -f "$stage/README.txt" ] || { echo "missing $app or README.txt in $stage" >&2; exit 1; }
-(cd "$stage" && zip -qry "$out_abs/$name.zip" "$app" README.txt)
+(cd "$stage" && zip -qry "$out_abs/$name.zip" "$app" README.txt recomplauncher.json)
 (cd "$out" && shasum -a 256 "$name.zip" > "$name.zip.sha256")
 echo "Built $out/$name.zip"
 cat "$out/$name.zip.sha256"

@@ -71,7 +71,8 @@ python3 "$repo/tools/release/stage_payload.py" \
     --binary-name TG2Recomp \
     --sdl-source "$sdl"
 python3 "$repo/tools/release/verify_artifact.py" --dir "$stage" \
-    --require TG2Recomp --require assets --require licenses --require README.txt
+    --require TG2Recomp --require assets --require licenses --require README.txt \
+    --require recomplauncher.json
 
 rm -f "$out/$name.tar.gz"
 tar -C "$out" -czf "$out/$name.tar.gz" "$name"

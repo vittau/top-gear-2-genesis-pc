@@ -346,6 +346,31 @@ folder containing the bundle, and data is written beside the `.app` when that
 folder is writable, otherwise to Application Support. Read-only assets stay
 inside the bundle, where SDL reports `Contents/Resources`.
 
+## RecompLauncher
+
+`recomplauncher.json` (repository root) tells
+[RecompLauncher](https://recomplauncher.com) how to set the game up: which ROM
+to ask for, how to start, where the saves are and which options to show.
+`stage_payload.py` puts it at the top of the Linux, Windows and macOS payloads,
+and `build-appimage.sh` moves it to the AppImage root. The launcher only reads
+the copy inside a release. The rules are in its
+[developer guide](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md).
+
+- The launcher passes the ROM path as an argument, which skips our own launcher
+  window, and sets `GENESIS_USER_DIR` to its `recompdata` folder. Settings, save
+  states and logs all go there.
+- It unpacks the AppImage and starts `AppRun` with `APPIMAGE` unset, so without
+  `GENESIS_USER_DIR` those files would land in `usr/bin`.
+- It cannot identify Genesis or SNES cartridges. A wrong ROM only misses the
+  "verified" badge; the game itself refuses it and exits with code 1, which the
+  file turns into a message.
+- `settings.ini` and the save states of someone who installed v0.8.3 or older
+  through the launcher stay in the old folder. Its rules forbid copying them
+  automatically: say so in the notes of the first release with this file.
+- A new player option needs a row in this file too.
+  `tools/test_recomplauncher.py` fails when one from `tg2_options.c` is missing
+  or its default differs.
+
 ## Windows notes
 
 `TG2Recomp.exe` uses the static MSVC runtime and a static SDL2, so the folder
