@@ -86,21 +86,9 @@ change to platform-specific code. Superseded runs are cancelled.
 
 ## Packaging verification status
 
-Before the first tagged draft release, these points need a green CI run:
-
-- macOS job log showing the `.app` smoke run found a ROM placed beside
-  `TG2Recomp.app` under a decoy filename (engine patch 0007).
-- Linux job log showing the AppImage found a ROM beside the `.AppImage` and,
-  when FUSE is unavailable, ran with `--appimage-extract-and-run`.
-- A `workflow_dispatch` run with `dry_run=true` printing the real assembled
-  payload (four deliverables plus `SHA256SUMS`).
-- The full green run containing all three platform artifacts.
-
-Verified locally on the development host instead: the Linux tarball and
-AppImage build and boot with the ROM detected by content, the Off-mode frame
-hashes are unchanged, the macOS bundle layout and path rules are unit-tested,
-and `assemble_release.py` gates a synthetic artifact set. The macOS binary
-itself and the GitHub release API call cannot be exercised on Linux.
+The v0.8.3 build (run 51688904058) passed all three platform jobs,
+Linux verification and draft assembly. The published release contains
+the four packages and `SHA256SUMS`.
 
 ## Cutting a release
 
@@ -109,7 +97,7 @@ itself and the GitHub release API call cannot be exercised on Linux.
 2. Write optional hand-written notes in `release/<tag>.md` (for example
    `release/v0.1.0.md`). If the file is absent the release body is generated
    from the commits.
-3. Push the tag (`git tag v0.1.0 && git push origin v0.1.0`). The `build`
+3. With the owner's approval, push the release tag. The `build`
    workflow builds all three platforms and the `release` job then:
    - downloads the three artifacts,
    - assembles the payload with `tools/release/assemble_release.py`, which
@@ -130,13 +118,9 @@ Release payloads contain `BUILD-INFO.txt` with the game and engine revisions
 and `README.txt` with end-user instructions. The `build` run URL identifies the
 exact commit each payload came from.
 
-The artifacts are release candidates for platforms not yet validated by play
-on real hardware. The game has been played on Linux (x86_64) and macOS
-(Apple Silicon). Windows, macOS on Intel and the Steam Deck (SteamOS with a
-controller) are built in CI and pass headless smoke tests but still need
-validation on real devices. CI proves the Linux glibc floor and a headless
-boot on all three platforms; it does not prove audio, input or rendering on a
-device.
+The owner has played Linux, Steam Deck and Apple Silicon macOS. Windows
+and Intel macOS still need real-device checks. CI verifies the Linux glibc
+floor and headless boot on all three platforms.
 
 ## End-user instructions (English)
 
@@ -352,7 +336,7 @@ Gatekeeper does not affect a build produced locally by CI's checkout, only
 downloaded archives.
 
 **Where files go.** An app in an Applications folder (`/Applications`,
-`~/Applications` or a subfolder) is an installed app (engine patch 0019):
+`~/Applications` or a subfolder) is an installed app:
 settings, logs, saves and the cartridge live in
 `~/Library/Application Support/TG2Recomp/`. The cartridge search covers that
 folder, and a ROM picked in the launcher is copied there after its CRC check,
