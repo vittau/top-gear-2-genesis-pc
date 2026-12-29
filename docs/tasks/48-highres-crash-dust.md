@@ -54,4 +54,5 @@ other.
 
 - A rival crossing the edge of the original picture can stay native for one
   frame (8 of 7,200 frames in six races). It comes from the S4 rule that a car
-  is only replaced when all its displayed sprites match.
+  is only replaced when all its displayed sprites match. Fixed in S6
+  ([HIGHRES.md](../HIGHRES.md) §8).

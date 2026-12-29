@@ -3,8 +3,8 @@
 **Implementation status:** S1/S2 were implemented and verified by task 31
 (§12); S3 implementation and local technical qualification are complete as
 task 33 (§13), with owner visual approval on 2026-11-10. S4 (§14, §15), S5
-(§16) and S7 (§8: a resolution change applies at the next race start) are done.
-S6 (full N× + 60 fps qualification), S8 and the NTSC exclusion remain open.
+(§16), S6 (§8: N× with 60 fps) and S7 (§8: a resolution change applies at the
+next race start) are done. S8 and the NTSC exclusion remain open.
 
 **Task 29 — research and design.** The original stock-ROM findings and design
 follow below; current implementation results, costs, comparisons and the
@@ -240,11 +240,13 @@ Rules for interpolation, derived from the measurements:
 
 `docs/FRAMERATE.md` describes the working 60 fps reconstruction:
 
-- per-row endpoint snapshots (full `GVDP`), bracketed five V-ints back;
+- per-row endpoint snapshots (full `GVDP`), bracketed by the V-int at which the
+  game copied each picture's positions, not the one that first showed it: five
+  V-ints back, and eight for the skyline, which the game draws one picture late;
 - per output row: all discrete state from the **nearest** endpoint (atlas row,
   VRAM, CRAM, plane-A HUD state, sprite attributes);
-- only plane-B horizontal translation and matched sprite coordinates are
-  interpolated;
+- only plane-B horizontal translation, the skyline's scroll and the places of
+  matched objects, rivals and sprites are interpolated;
 - VSRAM is **never** interpolated across time — the failing frame 3600 example
   shows two endpoint atlas rows with the same intended width averaging into a
   different template row.
@@ -847,15 +849,33 @@ because of its high complexity.
   with the same density; tunnel before/after/mouth frames show no seam.
 - **Check:** extend `verify_hud_map.py`, `check_weather_captures.py` for N×.
 
-### S6 — 60 fps at N×
+### S6 — 60 fps at N× (done, 2026-12-29)
 
-- Compose temporal interpolation over sub-line rows using the existing nearest-
-  endpoint policy.
-- Acceptance: 30 synthesized frames on the baseline route with 0 road-audit
-  violations at N×; the same-input replay comparison (WRAM/player-record
-  hashes, lap splits) unchanged; Off/On audio identical.
-- **Check:** `tg2_replay_route.py` + `compare_race_replay.py` pair (as in
-  `FRAMERATE.md`), adapted to N× capture.
+- **Policy.** Discrete state comes from the nearer picture (§2.2) and the
+  sub-line rows are built from it. Vectors take the place, size and clip line
+  between their two real positions, without rounding them to native pixels.
+  What jumps or holds at 1× does so at N× too: the height of the road and hills,
+  the player's car in a crash, and a tunnel whose two pictures show different
+  arrangements.
+- **Found and fixed.** Rivals of one colour traded places; distant cars and
+  signs vanished for a frame behind a rounded clip line; an object crossing the
+  native edge went back to native art for one picture; a banner's column left it
+  ([FRAMERATE.md](FRAMERATE.md)). The first and the last also showed at 1×.
+- **Check:** `tools/check_race60_highres.py` compares every synthesized picture
+  with the 1× picture of the same frame and with the two real N× pictures, on
+  drives replayed by `tg2_pair_check.py`; `check_road_artifacts.py --nx` audits
+  the road. A tile of the picture where an object stands is left to the check of
+  that object, by its numbers.
+- 2026-12-29, 1,200 frames each at 4×: Canada, Auckland with its tunnel, Egypt,
+  Bordeaux (fog), Bavaria (rain), and Egypt again with crashes, jumps and
+  the banner; Canada also at 2×, 3× and with two of every seven frames late;
+  4:3; linear filter, sky gradients and centred HUD together. Nothing found, no
+  road violation at 4×, guest RAM and WAV equal with 60 fps on and off at 4×.
+- Not covered: Ayers Rock's road audit, which fails without 60 fps too
+  ([task 41](tasks/41-ayers-road-audit.md)), the road audit at 2× and 3×, whole
+  laps, other tracks and a real Steam Deck. A rollover was drawn as vectors on
+  two drives, but fell outside the pictures compared. The jumps were started by writing the game's own two words
+  (`$FF1900`, `$FF1902`, as `$8F30..$8F5A` does), not by driving over a log.
 
 ### S7 — Changing the resolution without a restart (done, 2026-12-29)
 
@@ -1401,9 +1421,7 @@ completed S3 qualification.
   per-row rejection trace: [task 44](tasks/44-frankfurt-highres.md#result).
 - **GPU/Deck cost is unverified.** The timings are local CPU development-build
   measurements, not a release or Steam Deck qualification. Default stays 1×.
-- **60 fps combined with N×** has only a short smoke/audit in the inherited
-  evidence (`build/hr/drive/auckland-scale2-60/`); full temporal/sub-line
-  qualification belongs to S6. Stock 1× 60 fps is covered by G3.
+- **60 fps combined with N×** is qualified by S6 (§8); stock 1× 60 fps by G3.
 - **Live switching** is done (S7, §8). NTSC exclusion is reserved for task 28; there is no NTSC option to gate yet.
 - **Owner visual approval:** on 2026-11-10 the owner reviewed the five curated
   straight, curve, hill, rain and tunnel comparisons and approved their look
@@ -1590,8 +1608,8 @@ car, poles and tunnel/special objects retain native art. A true native pass,
 used only while a same-frame dump is requested, retains promoted sprites for
 downscale review without counting a second presented row or changing crop
 bookkeeping. 60-fps actors interpolate their anchors between matched endpoint
-records; variant, clip and other properties use the nearer endpoint. Full N×
-temporal qualification remains S6.
+records; variant and other discrete properties use the nearer endpoint. S6 (§8)
+is the full N× temporal qualification.
 
 `check_highres.py drive --actors` emits sampled per-kind variant tables plus
 all-frame actor totals and independent guest-piece/SAT position checks. TCP
@@ -1627,13 +1645,10 @@ acceptance still belongs to the owner. Linear On compares with the same
 bilinear-expanded, box-reduced native RGB footprint used by the S3 check.
 No screenshot or metric is hidden when the whole-image S3 number is larger.
 
-At 60 fps the raw interpolated anchor is clamped into the integer cell of the
-actual synthesized SAT anchor, derived from the endpoint's own model pieces.
-This retains subpixel motion where compatible with the existing 1× rounding
-policy and keeps `floor(anchor)` equal to that picture's native position.
-A non-rigid piece mix falls back to native rather than promoting an
-inconsistent object. This is a directed combined-mode guard, not S6's full
-N× temporal qualification.
+At 60 fps the interpolated anchor of an object or rival is used as it is (S6);
+only the player's car stays inside the integer cell of its synthesized SAT
+anchor. A non-rigid piece mix falls back to native rather than promoting an
+inconsistent object.
 
 ### 14.7 Local qualification (2026-11-11)
 
@@ -1961,7 +1976,7 @@ in the report, including the reverse-order pair that changed the sign.
 Ready play launcher: `build/task39/play-continuous.sh`, with saved internal
 scale 4 and 60-fps races On; it now exercises the approved default. Poles/special pieces stay native; guest spawn/
 culling is preserved. The initial three-track motion was approved; the bounded country inventory
-and Ayers rock checks are in §14.8. Full all-track coverage, S6 and real-platform
+and Ayers rock checks are in §14.8. Full all-track coverage and real-platform
 performance remain open, along with the separate Ayers night-road diagnostic.
 
 ## 16. S5 — HUD, weather and tunnels as vectors (task 46)
