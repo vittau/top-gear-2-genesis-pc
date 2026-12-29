@@ -601,10 +601,6 @@ static struct {
 /* Totals for qualification: frames of the crash (all, rollover), dust drawn,
  * dust left native, frames whose player car is no known drawing, jumps. */
 static unsigned crash_frames[2], dust_drawn, dust_native, unknown_frames, jump_frames;
-static int plane_scroll(const GVDP *v, int line) {
-    int mode = v->reg[11] & 3, y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
-    return (int)(tg2_word(v->vram, ((v->reg[13] & 63u) << 10) + (unsigned)y * 4) & 511);
-}
 /* Read the box as a car. 0: it is not all high-priority cells, or empty. */
 static int read_plane_car(const GVDP *v, int box) {
     unsigned names = (v->reg[2] & 56u) << 10;
@@ -654,7 +650,7 @@ void tg2_actors_strip_plane_car(const GVDP *v, int line, int nw, GVDPRasterRow *
     if (!plane_car.on && !plane_car.unknown) return;
     int y = ((line + (int)(v->vsram[0] & 511)) & 511) - plane_car.map_y, offset = ((int)row->width - nw) / 2;
     if (y < 0 || y >= plane_car.h) return;
-    int left = ((plane_car.map_x + plane_scroll(v, line) + 128) & 511) - 128;
+    int left = ((plane_car.map_x + (int)(tg2v_hscroll(v, line, 0) & 511) + 128) & 511) - 128;
     if (left <= -plane_car.w || left >= nw) return;
     if (!plane_car.seen) {
         unknown_frames += !!plane_car.unknown;

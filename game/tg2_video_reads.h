@@ -43,3 +43,14 @@ static inline void tg2_sat_advance(const GVDP *v, Tg2Sat *sat) {
     sat->link = tg2_sat_link(v, tg2_sat_entry(v, sat->link));
     sat->left = sat->link ? sat->left - 1 : 0;
 }
+
+/* Register 13 selects the table of A/B word pairs. Mode 0 uses row zero,
+ * mode 2 the first line of each tile row, and modes 1 and 3 the line itself. */
+static inline unsigned tg2v_hscroll_slot(const GVDP *v, int line, int plane) {
+    int mode = v->reg[11] & 3;
+    int y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
+    return ((v->reg[13] & 63u) << 10) + y * 4 + plane * 2;
+}
+static inline unsigned tg2v_hscroll(const GVDP *v, int line, int plane) {
+    return tg2_word(v->vram, tg2v_hscroll_slot(v, line, plane)) & 1023;
+}

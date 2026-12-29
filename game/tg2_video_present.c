@@ -62,14 +62,6 @@ static void audit_begin(void) {
         1024, 140, 73};
     for (unsigned i = 0; i < sizeof header / sizeof *header; ++i) audit_u32(header[i]);
 }
-#endif
-unsigned tg2v_hscroll(const GVDP *v, int line, int plane) {
-    unsigned base = (v->reg[13] & 63) << 10;
-    int mode = v->reg[11] & 3;
-    int y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
-    return tg2_word(v->vram, base + y * 4 + plane * 2) & 1023;
-}
-#ifdef GEN_ENABLE_TRACE
 static void audit_row(int line, const GVDP *a, const GVDP *b, const GVDP *image,
                       int image_hs, unsigned image_vsram) {
     if (!road_audit || line < 140 || line > 212) return;
@@ -396,10 +388,7 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
     } else if (ga.valid != gb.valid) {
         hs = tg2v_hscroll(source, line, 1); /* horizon/segment boundary: snap row */
     }
-    unsigned base = (row_vdp->reg[13] & 63) << 10;
-    int hm = row_vdp->reg[11] & 3;
-    int hy = hm == 0 ? 0 : hm == 2 ? line & ~7 : line;
-    unsigned scroll_slot = base + hy * 4 + 2;
+    unsigned scroll_slot = tg2v_hscroll_slot(row_vdp, line, 1);
     unsigned scroll_saved = tg2_word(row_vdp->vram, scroll_slot);
     put_word(row_vdp->vram, scroll_slot, hs);
     sprite_undo_count = 0;

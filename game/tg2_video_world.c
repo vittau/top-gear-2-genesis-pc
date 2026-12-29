@@ -366,9 +366,7 @@ void tg2v_audit_margins(const GVDP *v, int line, const uint32_t *native,
     }
     if (!margin_audit || w <= nw) return;
     unsigned ba = (v->reg[2] & 56) << 10, bb = (v->reg[4] & 7) << 13;
-    unsigned hbase = (v->reg[13] & 63) << 10;
-    int hm = v->reg[11] & 3, hi = hm == 0 ? 0 : hm == 2 ? line & ~7 : line;
-    int ha = tg2_word(v->vram, hbase + hi * 4) & 1023, hb = tg2_word(v->vram, hbase + hi * 4 + 2) & 1023;
+    int ha = tg2v_hscroll(v, line, 0), hb = tg2v_hscroll(v, line, 1);
     int va = v->vsram[0] & 1023, vb = v->vsram[1] & 1023;
     int origin = (w - nw) / 2;
     for (int side = 0; side < 2; ++side) {

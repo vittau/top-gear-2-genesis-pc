@@ -39,10 +39,6 @@ static unsigned texel(const GVDP *v, int x, int y) {
     unsigned c = tg2_plane_texel(v, a, x, y);
     return c && (a & 0x8000) ? ((a >> 9) & 48) | c : 0;
 }
-static int scroll_a(const GVDP *v, int line) {
-    int mode = v->reg[11] & 3, y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
-    return (int)(tg2_word(v->vram, ((v->reg[13] & 63u) << 10) + (unsigned)y * 4) & 1023);
-}
 
 /* Rows as displayed: plane-A scroll, and what stays in front. */
 static struct { int serial, ha, y, stripped; } s_row[ROWS];
@@ -212,7 +208,7 @@ static int tunnel_y(int y) { return y >= 88 && y < 128; }
 static int row_runs(const GVDP *v, int line, Band *b) {
     int y = (line + (v->vsram[0] & 1023)) & 511;
     if (!(v->reg[1] & 64) || !tunnel_y(y)) return 0;
-    int ha = scroll_a(v, line), solid = 0;
+    int ha = tg2v_hscroll(v, line, 0), solid = 0;
     b->runs = 0;
     b->y0 = line;
     b->y1 = line + 1;
@@ -410,7 +406,7 @@ void tg2_effects_strip_row(const GVDP *v, int line, int nw, GVDPRasterRow *row,
     int offset = ((int)row->width - nw) / 2, tunnel = 0;
     int y = (line + (v->vsram[0] & 1023)) & 511;
     s_row[line].serial = s_serial;
-    s_row[line].ha = scroll_a(v, line);
+    s_row[line].ha = tg2v_hscroll(v, line, 0);
     s_row[line].y = y;
     s_row[line].stripped = 0;
     memcpy(s_front[line], front, NATIVE_W);

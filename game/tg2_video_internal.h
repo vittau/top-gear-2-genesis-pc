@@ -92,7 +92,6 @@ extern unsigned tg2v_wide_lines, tg2v_native_lines, tg2v_frame_margin_pixels;
 extern Picture *tg2v_from_picture, *tg2v_to_picture;
 extern int tg2v_hide_overscan;
 extern int tg2v_highres_wanted;
-unsigned tg2v_hscroll(const GVDP *v, int line, int plane);
 extern unsigned tg2v_hud_plane_pixels, tg2v_hud_marker_pixels, tg2v_hud_sprite_pixels;
 int tg2v_hud_region(int x, int side);
 void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
