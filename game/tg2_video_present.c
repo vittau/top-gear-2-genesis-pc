@@ -448,7 +448,7 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
     audit_row(line, a, b, row_vdp, (int)hs, image_vsram);
 #endif
 }
-/* Engine seam (patch 0033): called once per completed picture, after every
+/* The engine calls this once per completed picture, after every
  * native row was produced and before the presented-window crop. Only a
  * qualified single-player race picture with the scale above 1 is composited
  * taller; menus, 2P split-screen and interlaced pictures (native_h 448) keep

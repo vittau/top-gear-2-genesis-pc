@@ -3,7 +3,7 @@
  *
  * S1  compact per-row capture of the picture's presentation state, paid for
  *     only when the render scale is above 1.
- * S2  the presented-height seam (engine patch 0033), used by the builder.
+ * S2  the presented-height seam, used by the builder.
  * S3  the road strip rasteriser: road rows are redrawn at N x from the game's
  *     own per-line width/centre/atlas/palette numbers: fitted silhouettes,
  *     analytic coverage on every colour boundary of the road.

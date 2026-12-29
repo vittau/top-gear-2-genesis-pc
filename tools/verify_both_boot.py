@@ -3,7 +3,7 @@
 
 Owner bug on main e0e1f9b: with `[mods.racesound] mode = both` saved from an
 earlier session, the title/menu music was a constant DC level. The cause was
-patch 0011 releasing the Z80 from BUSREQ while routing was on: the music
+the audio router releasing the Z80 from BUSREQ while routing was on: the music
 mailbox could be read mid-write, the title-track command was lost, and the
 driver never started.
 
