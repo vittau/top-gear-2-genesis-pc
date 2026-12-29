@@ -66,17 +66,11 @@ static uint32_t ramp(unsigned cram, double t) {
 }
 void tg2_video_set_gradient_skies(int on) { enabled=on!=0;tg2_sky_mask=NULL; }
 int tg2_sky_enabled(void) { return enabled; }
-static int race(const GVDP *v) {
-    unsigned op=tg2_ram16(0xF9FE);
-    return !(v->reg[12]&15) && v->reg[16]==0x11 &&
-        ((v->reg[2]&56)<<10)==0xC000 && ((v->reg[4]&7)<<13)==0xE000 &&
-        (op==0x2C9D || op==0x601E || op==0x6042);
-}
 void tg2_sky_begin_row(const GVDP *v,int line,int width) {
     tg2_sky_mask=NULL;
     if(!enabled || tg2v_reference_pass || line<0 || line>=224 || width>4096)return;
     if(!line) {
-        memset(valid,0,sizeof valid);painted=0;active=race(v);split=tg2_ram16(0x189E)!=0;
+        memset(valid,0,sizeof valid);painted=0;active=tg2_race_layout(v);split=tg2_ram16(0x189E)!=0;
         frame_width=width;
         unsigned d=tg2_ram32(0x241C);
         if(active && d && d<0xFFF80 && d!=descriptor) {
@@ -90,7 +84,7 @@ void tg2_sky_begin_row(const GVDP *v,int line,int width) {
                  (flags&32)?((flags&64)?3:4):hypot(c.a,c.b)<.03?5:6;
         }
     }
-    if(!active || !race(v) || !(v->reg[1]&64))return;
+    if(!active || !tg2_race_layout(v) || !(v->reg[1]&64))return;
     /* A completed fade hides the whole picture. Do not lift its black with
      * a positive horizon offset; intermediate palette states use the rule. */
     if (!(v->cram[63]&0xEEE)) {
