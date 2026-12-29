@@ -48,6 +48,18 @@ master clock inside the video frame. Separately, with vsync on at 60.00 Hz the
 guest was quantised to the display refresh (60.00 instead of 59.94 fps, +0.1 %),
 which the bridge then had to remove from the audio for ever.
 
+VSync has therefore been off by default on such displays since then. The V-SYNC
+option (`[video] vsync = 1`, engine patch 0018) turns it back on where that tears.
+The display then sets the pace and the pacer is only a speed limit, 0.2 % above the
+refresh rate (60.12 fps on a 60 Hz display). A hidden or minimized window goes back
+to the 59.94 fps pacer.
+
+The cost is delay: SDL's normal queue of three pictures fills up. In full screen on
+macOS a picture reached the display about 33 ms after its drawable was handed out,
+against 1 ms with the option off. Do not shorten that queue. With two drawables a
+full-screen present waits for two refreshes, and the game showed 29.5 pictures a
+second instead of 60, in menus as well as in races and whatever the render scale.
+
 ## 2. Where Top Gear 2's music sequencing runs
 
 Measured, not assumed (dev build with the chip/command rings, `--snd-dump-frame`):
