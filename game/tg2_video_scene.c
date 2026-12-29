@@ -63,6 +63,20 @@ void tg2_video_reset(void) {
     tg2v_crop_race_ok = tg2v_crop_top_rows = tg2v_crop_bottom_ok = tg2v_presented_cropped = 0;
     tg2v_crop_frames = tg2v_crop_withheld = 0;
 }
+/* $8548 gives every skyline row the same scroll ($8638, $86AA). Atlas row 448
+ * is the empty one above it. */
+static void note_sky(void) {
+    unsigned list = (tg2_mem32(0xFF231A) & 0xFFFFFF) + 0x3A, rows = tg2_word(g_ram, 0x1966);
+    for (unsigned i = 0; i < rows && i < PRESENT_ROWS - 8; ++i)
+        if (((tg2_mem16(list + 8 * i) + 8 + i) & 511) > 448) {
+            building.time.sky = tg2_word(g_ram, 0x386C + 4 * i) & 511;
+            return;
+        }
+    building.time.sky_sampled = 0;
+}
+/* The picture on the screen is always the newest one published: the V-int
+ * shows it before the game may build another. */
+const PictureTime *tg2v_newest_time(void) { return &history[tg2v_serial % HISTORY].time; }
 int tg2_video_hook(uint32_t pc) {
     int actors = tg2_actors_active();
     if (pc == 0xB314) { object_lateral = (int16_t)g_cpu.D[1]; object_wrap = 0; }
@@ -106,6 +120,10 @@ int tg2_video_hook(uint32_t pc) {
         return 0;
     }
     if (pc == 0x67EE) {
+        /* The build starts right after a V-int's physics: $88C4 (view), $E1C4
+         * (cars) and $681E..$688C copy every position within its first lines. */
+        building.time.sky_sampled = building.time.sampled;
+        building.time.sampled = tg2v_present_frame;
         building.tunnel.count = 0;
         building.count = building.part_count = 0; building.banner = 0;
         current_actor = current_part = -1; object_open = 0;
@@ -121,8 +139,12 @@ int tg2_video_hook(uint32_t pc) {
         unsigned src = tg2_mem32(0xFF2316) + index * 8;
         for (unsigned i = 0; i < building.sat_size; i++)
             building.sat[i] = g_ram[(src + i) & 65535];
+        note_sky();
         building.serial = ++tg2v_serial;
         history[tg2v_serial % HISTORY] = building;
+#ifdef GEN_ENABLE_TRACE
+        tg2v_pairs_built(&building);
+#endif
     } else if (pc == 0xB5FA && !tg2_word(g_ram, 0x189E)) {
         unsigned p = g_cpu.A[1] & 0xFFFFFF, header = g_cpu.A[0] & 0xFFFFFF;
         unsigned count = g_cpu.D[7] & 65535;

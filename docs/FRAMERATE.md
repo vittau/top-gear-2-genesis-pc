@@ -20,9 +20,19 @@ vertical-scroll and palette changes, and does not assume VRAM is constant
 throughout a frame. The history allocates about 113 MiB on first use; failure
 falls back to the ordinary image.
 
-For each V-int the renderer draws the presentation time **three V-ints
-behind** the current time, bracketed by the two surrounding completed stock
-pictures. Each output row takes **all discrete state from the nearest real
+**A picture stands for the V-int at which the game copied its positions**, not
+for the one at which it appears. The build (`$0067B6`) starts right after a
+V-int and copies the view (`$0088C4`), the cars (`$00E1C4`) and the road's
+inputs (`$00681E..$00688C`) within its first lines; the hook at `$0067EE`
+records that V-int (`PictureTime`). For each V-int the renderer draws the race
+as it was **five V-ints earlier**, bracketed by the two surrounding completed
+stock pictures. A picture appears when the next one is sampled, so five is the
+least that keeps the newer end of a pair available with builds of 3 V-ints.
+The skyline is one picture older in the game itself: its heading (`$FF18DE`)
+comes from the V-int, which has only seen the previous view. It is interpolated
+in its own time, eight V-ints back, where the game's own lag is 7 to 9.
+
+Each output row takes **all discrete state from the nearest real
 picture** (the newer endpoint wins at the midpoint). This includes its
 vertical atlas selection, VRAM patterns/name tables, CRAM palette, plane-A
 HUD state and sprite attributes. Only plane-B horizontal translation and
@@ -41,14 +51,20 @@ VRAM, CRAM, CPU, raster timing and audio are never changed by interpolation.
 The original device still evaluates its real sprites once per scanline.
 No shared engine changes were needed.
 
-**Added display latency: 3 V-ints = 50 ms at nominal 60 Hz
-(50.05 ms at the runner's default 60000/1001 Hz).** This is a fixed presentation-time
-shift, independent of the variable 2/3-V-int stock build cadence. The
-`tg2_video` TCP command exposes current/from/to timestamps and the fraction
-for checking that relation. During warm-up, before a bracket exists, output
-uses the ordinary image. If a picture ever takes longer than the three-V-int
-measured bound, the renderer holds the newest available endpoint rather
-than extrapolating gameplay. Controller sampling and audio have zero added
+**Display latency: 5 V-ints behind the physics, always.** The stock picture is
+2 or 3 V-ints old when it appears, so the option adds 2 to 3 V-ints (33 to
+50 ms). Until December 2026 a picture stood for the V-int at which it appeared.
+That was 5 to 6 V-ints behind, and each time the build changed between 2 and
+3 V-ints one interval moved at 0.67x or 1.5x of the true speed. The
+`tg2_video` TCP command exposes the current V-int, both sampling V-ints and
+the fraction. During warm-up, before a bracket exists, output
+uses the ordinary image. A picture whose build was
+not seen (after a state load) has no time, so the ordinary image stays until
+the first known one is five V-ints old. If two builds in a row take more than 6 V-ints together, the
+renderer holds the newest picture for the excess and then catches up, rather
+than extrapolating gameplay (not seen in seven recorded drives). A pause or a
+collision, where the physics changes speed inside a build, is spread over
+that build. Controller sampling and audio have zero added
 latency. The option text discloses the display delay.
 
 This approach is preferred to a logic/render split: the existing evidence
@@ -110,6 +126,8 @@ positions of every object (`TG2_PAIR_LOG`), and walks the sprite table of each
 line by the VDP's rules to see that every sprite is displayed. `--route` also
 takes a whole input script, such as the regression route. `TG2_OVERDUE=7:2` in
 a trace build makes two of every seven frames late.
+`tg2_pair_check.py speed` looks up every drawn position in the physics' own
+record and counts the frames that do not advance by one V-int.
 
 Cars that already have a table entry can still miss a line or two at the
 native edge for one picture: their sprites and margin pieces are paired
@@ -305,6 +323,7 @@ snapshots rather than whichever live TCP poll happened to observe a crossing.
 read-only samples. For every sample,
 `current - (from + (to-from)*phase_num/phase_den) = 3` V-ints exactly:
 measured additional presentation latency **50.05 ms** at the default pacer.
+(With the sampling clock used since December 2026, the same sum gives 5.)
 
 ### Full race: closed-loop controller
 
