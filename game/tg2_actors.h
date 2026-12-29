@@ -34,7 +34,8 @@ typedef struct Tg2Actor {
     unsigned short object;      /* car number or moving-scenery slot         */
     unsigned identity;          /* scenery world depth (16.16), or car slot  */
     unsigned record;
-    short gx, gy, clip;         /* guest integer anchor, first hidden row    */
+    short gx, gy;               /* guest integer anchor                      */
+    float clip;                 /* first hidden row; between two in between  */
     unsigned short first_piece; /* scene piece index when it started (depth) */
     unsigned short scale, scale4;
     unsigned short guest_first, guest_count, model_first, model_count;
