@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Check that 60 fps pictures draw every roadside object in its own place.
+
+The renderer's trace build writes TG2_PAIR_LOG (game/tg2_video_pairs.c): for
+each synthesized picture, every sprite against the two real positions of the
+object it belongs to, named by its entry in the track's object list.
+
+  record  drive a track once, headless: saves race.state and route.json
+  run     replay it with one set of options, and report
+  report  read an existing log again
+
+  python3 tools/tg2_pair_check.py record --track canada --out build/pair/canada
+  python3 tools/tg2_pair_check.py run --route build/pair/canada --scale 4
+  python3 tools/tg2_pair_check.py report build/pair/canada/run/pairs.csv
+
+Run `record` and `run` under the heavy lock. Everything they write comes from
+the ROM: keep it in the ignored build directory. `run` and `report` exit with 1
+when a visible sprite was drawn outside its object's path.
+"""
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tg2_runner import BUTTON_ORDER, KEYS, Runner, manifest_counts  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+LAYERS = {'S': 'native sprites', 'M': 'margin pieces', 'A': 'N x actors'}
+
+
+def record(args):
+    from check_highres import TRACKS, enter_race_password
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    info = TRACKS[args.track]
+    r = Runner(port=args.port, out=out, exe=args.exe, rom=args.rom, max_frames=400000,
+               env_extra={'TG2_HIGHRES_SCALE': '1', 'TG2_RACE_60FPS': '0'}, extra_args=['--turbo'])
+    state, route, trace = out / 'race.state', [], []
+    r.start()
+    try:
+        enter_race_password(r, args.port, out, info['country'], info['stage'], info.get('slot', 0))
+        state.unlink(missing_ok=True)
+        r.command('save_state', path=str(state))
+        r.wait_frame(r.frame() + 30)
+        load = r.frame()
+        r.command('load_state', path=str(state))
+        r.wait_frame(load + 10)
+        previous, pad = None, 0
+        while (rel := r.frame() - load) < args.frames:
+            now = r.step(pad)
+            lat = now.lat_units
+            u = -lat - 4.0 * (0 if previous is None else lat - previous)
+            previous = lat
+            pad = KEYS['B'] | (KEYS['RIGHT'] if u > 9 else KEYS['LEFT'] if u < -9 else 0)
+            if any(at <= rel < at + 20 for at in args.nitro):
+                pad |= KEYS['C']
+            if not route or route[-1]['keys'] != f'{pad:02X}':
+                route.append(dict(frame=now.frame - load + 1, keys=f'{pad:02X}'))
+            trace.append([now.frame - load, now.speed, round(lat, 1), now.lap])
+    finally:
+        code = r.stop()
+    (out / 'route.json').write_text(json.dumps(dict(track=args.track, frames=args.frames, route=route)) + '\n')
+    (out / 'trace.json').write_text(json.dumps(trace) + '\n')
+    print(json.dumps(dict(track=args.track, exit=code, inputs=len(route), top_speed=max(t[1] for t in trace),
+                          widest=max(abs(t[2]) for t in trace), laps=sorted({t[3] for t in trace}))))
+    return code
+
+
+def run(args):
+    source = args.route.resolve()
+    data = json.loads((source / 'route.json').read_text())
+    name = args.name or f'{args.widescreen.replace(":", "x")}-{args.scale}x' + ('' if args.race60 else '-stock')
+    out = source / name
+    out.mkdir(parents=True, exist_ok=True)
+    start = 120
+    lines, previous = [f'WAIT {start - 1}', f'LOAD_STATE {source / "race.state"}'], 0
+    actions = [(e['frame'], e['keys']) for e in data['route']] + [(at, None) for at in args.shots]
+    for frame, keys in sorted(actions, key=lambda a: a[0]):
+        if frame > previous:
+            lines.append(f'WAIT {frame - previous}')
+            previous = frame
+        if keys is None:
+            lines.append(f'SCREENSHOT {out / f"f{frame:05d}.png"}')
+        else:
+            lines.append('RELEASE')
+            lines += [f'HOLD {b}' for i, b in enumerate(BUTTON_ORDER) if int(keys, 16) & 1 << i]
+    lines.append('WAIT 100000')
+    (out / 'route.input').write_text('\n'.join(lines) + '\n')
+    (out / 'settings.ini').write_text('[meta]\nsettings_version = 2\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('TG2_', 'GENESIS_'))}
+    env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software',
+               SDL_RENDER_VSYNC='0', GENESIS_USER_DIR=f'{out}/', TG2_RACE_60FPS=str(int(args.race60)),
+               TG2_HIGHRES_SCALE=str(args.scale), TG2_PAIR_LOG=str(out / 'pairs.csv'))
+    env.update(e.split('=', 1) for e in args.env)
+    command = [str(args.exe.resolve()), str(args.rom.resolve()), '--no-launcher', '--widescreen', args.widescreen,
+               '--input-script', str(out / 'route.input'), '--hash-frames', str(args.hash_frames), '--fresh-evidence',
+               '--measure-runtime', str(start + (args.frames or data['frames'])), '--runtime-uncapped']
+    with (out / 'run.log').open('w') as log:
+        code = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=900).returncode
+    text = (out / 'run.log').read_text(errors='replace')
+    hashes = re.findall(r'\[FBHASH\] frame=(\d+).*?hash=0x([0-9A-Fa-f]+)', text)
+    (out / 'hashes.txt').write_text(''.join(f'{f} {h}\n' for f, h in hashes))
+    print(json.dumps(dict(run=f'{source.name}/{name}', exit=code, manifests=manifest_counts(out), hashes=len(hashes),
+                          digest=hashlib.sha256((out / 'hashes.txt').read_bytes()).hexdigest()[:16])))
+    return code or (report(out / 'pairs.csv', args.list) if args.race60 else 0)
+
+
+def report(path, listed=0):
+    totals, visible, kinds, pictures = defaultdict(Counter), Counter(), Counter(), defaultdict(set)
+    counts, errors, last_serial, widest = Counter(), [], 0, 0
+    for line in path.open():
+        f = line.rstrip('\n').split(',')
+        if f[0] == 'P':
+            counts['synthesized'] += 1
+            for i, layer in enumerate(LAYERS):
+                for j, key in enumerate(('checked', 'wrong object', 'off path', 'moved', 'held')):
+                    totals[layer][key] += int(f[6 + i * 5 + j])
+        elif f[0] == 'C':
+            _, serial, _, same, _, _, tiles = map(int, f[1:])
+            counts['pictures'] += 1
+            counts['no scene'] += not serial
+            counts['scene not newer'] += bool(serial and serial <= last_serial)
+            counts['several scenes with this SAT'] += same > 1
+            counts['tiles changed since last picture'] += bool(tiles)
+            last_serial = serial or last_serial
+        elif f[0] == 'R':
+            counts['SAT or tiles changed inside a picture'] += 1
+        elif f[0] == 'G':
+            counts['margin sprites moved into the native 256'] += 1
+            widest = max(widest, int(f[6]))
+        elif f[0] == 'X':
+            counts['projection overflow'] += 1
+            counts['projection overflow, drawn in the native 256'] += -32 < int(f[7]) < 256
+            counts['projection overflow, drawn within 16:9'] += -104 < int(f[7]) < 328
+        elif f[0] == 'E' and f[20] == '1':
+            size = max(int(f[18]), int(f[19]))
+            visible[f[1]] += 1
+            visible[f[1] + ' max px'] = max(visible[f[1] + ' max px'], size)
+            kinds[f[7]] += 1
+            pictures[f[1]].add(int(f[2]))
+            errors.append((size, line.strip()))
+    counts['widest of those, px'] = widest
+    result = dict(counts=dict(counts), layers={LAYERS[k]: dict(v) for k, v in totals.items()},
+                  visible_errors={LAYERS[k]: dict(sprites=visible[k], pictures=len(pictures[k]),
+                                                  worst_px=visible[k + ' max px']) for k in LAYERS},
+                  kinds=dict(kinds.most_common()))
+    print(json.dumps(result, indent=1))
+    for _, line in sorted(errors, reverse=True)[:listed]:
+        print(line)
+    path.with_suffix('.json').write_text(json.dumps(result, indent=1) + '\n')
+    return int(bool(errors))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest='command', required=True)
+    a = sub.add_parser('record')
+    a.add_argument('--track', required=True, help='a name from tools/check_highres.py, e.g. canada or country-09')
+    a.add_argument('--out', type=Path, required=True)
+    a.add_argument('--frames', type=int, default=3000)
+    a.add_argument('--nitro', type=int, nargs='*', default=[500, 1200, 1900])
+    a.add_argument('--port', type=int, default=4760)
+    b = sub.add_parser('run')
+    b.add_argument('--route', type=Path, required=True)
+    b.add_argument('--widescreen', default='16:9')
+    b.add_argument('--scale', type=int, default=1, choices=range(1, 5))
+    b.add_argument('--race60', type=int, default=1, choices=(0, 1))
+    b.add_argument('--frames', type=int, default=0)
+    b.add_argument('--hash-frames', type=int, default=1)
+    b.add_argument('--shots', type=int, nargs='*', default=[], help='route frames to photograph')
+    b.add_argument('--name')
+    b.add_argument('--env', nargs='*', default=[], metavar='NAME=VALUE')
+    b.add_argument('--list', type=int, default=0, help='print the N largest errors')
+    for s in (a, b):
+        s.add_argument('--exe', type=Path, default=ROOT / 'build/TG2Recomp')
+        s.add_argument('--rom', type=Path, default=Path.home() / 'roms/genesis/tg2.bin')
+    c = sub.add_parser('report')
+    c.add_argument('log', type=Path)
+    c.add_argument('--list', type=int, default=0)
+    args = p.parse_args()
+    return report(args.log, args.list) if args.command == 'report' else {'record': record, 'run': run}[args.command](args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

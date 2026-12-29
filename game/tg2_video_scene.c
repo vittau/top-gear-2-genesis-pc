@@ -8,7 +8,32 @@
 
 static Scene building, history[HISTORY];
 const Scene *tg2v_shown;
-static int current_actor = -1;
+static int current_actor = -1, current_part = -1;
+/* The scenery behind the projection in progress ($B314). $B04C takes its kind
+ * from the track's list; a car ($AFC2) passes through with kind 0. */
+static int object_open, object_first;
+static unsigned object_place;
+static void object_begin(void) {
+    object_open = (tg2_word(g_ram, 0x187C) & 255) != 0;
+    object_first = -1;
+    /* $A094..$A0AA puts the entries at camera * 16 + depth (16.16 rows),
+     * always a multiple of four rows. $FF17F4 is the camera in use; it keeps
+     * growing from lap to lap. */
+    object_place = ((tg2_mem32(0xFF17F4) << 4) + (g_cpu.D[0] << 16) + (g_cpu.D[2] & 65535)) >> 18;
+}
+static int object_part(void) {
+    if (!object_open || building.part_count == MAX_PARTS) return -1;
+    int index = (int)building.part_count++;
+    ScenePart *part = &building.parts[index];
+    if (object_first < 0) object_first = index;
+    *part = (ScenePart){.place = object_place, .record = g_cpu.A[1] & 0xFFFFFF,
+        .x = (short)((int16_t)g_cpu.D[1] + 128),
+        .y = (short)((int16_t)g_cpu.D[2] + (int16_t)tg2_word(g_ram, 0x2452) - 128),
+        .first = (short)object_first, .kind = tg2_word(g_ram, 0x187C) & 255,
+        .model = g_cpu.D[7] & 255};
+    for (int i = object_first; i < index; ++i) part->nth += building.parts[i].record == part->record;
+    return index;
+}
 unsigned tg2v_serial, tg2v_overflow, tg2v_matched_pieces, tg2v_margin_pieces;
 void tg2_video_reset(void) {
     tg2v_presentation_clear();
@@ -23,7 +48,7 @@ void tg2_video_reset(void) {
 #endif
     memset(&building, 0, sizeof building);
     memset(history, 0, sizeof history);
-    tg2v_shown = NULL; current_actor=-1;
+    tg2v_shown = NULL; current_actor=current_part=-1; object_open=0;
     tg2v_serial = tg2v_overflow = tg2v_matched_pieces = tg2v_margin_pieces = 0;
     tg2v_crop_race_ok = tg2v_crop_top_rows = tg2v_crop_bottom_ok = tg2v_presented_cropped = 0;
     tg2v_crop_frames = tg2v_crop_withheld = 0;
@@ -38,6 +63,18 @@ int tg2_video_hook(uint32_t pc) {
     } else if (pc == 0xB5FA && tg2_actors_logging()) tg2_actors_log_header();
     if (!tg2v_renderer_enabled())
         return 0;
+#ifdef GEN_ENABLE_TRACE
+    tg2v_pairs_projection(pc);
+#endif
+    if (pc == 0xB314) {
+        object_begin();
+        return 0;
+    }
+    if (pc == 0xB584) {
+        current_part = object_part();
+        if (current_actor >= 0) building.actor_part[current_actor] = (short)(current_part < 0 ? -1 : building.parts[current_part].first);
+        return 0;
+    }
     if (pc == 0x79D6) {
         if (tg2v_race60) tg2_road_phase_capture();
         return 0;
@@ -58,7 +95,8 @@ int tg2_video_hook(uint32_t pc) {
     }
     if (pc == 0x67EE) {
         building.tunnel.count = 0;
-        building.count = 0; current_actor = -1; building.banner = 0;
+        building.count = building.part_count = 0; building.banner = 0;
+        current_actor = current_part = -1; object_open = 0;
         tg2_actors_begin(&building.actors);
     }
     else if (pc == 0x6982) {
@@ -98,6 +136,7 @@ int tg2_video_hook(uint32_t pc) {
             }
             Piece *piece = &building.pieces[building.count++];
             piece->actor = current_actor;
+            piece->part = (short)current_part;
             piece->kind = tg2_word(g_ram,0x187C)&255;
             piece->x = px;
             piece->y = py + (int16_t)tg2_word(g_ram, 0x2452) - 128;
@@ -109,6 +148,9 @@ int tg2_video_hook(uint32_t pc) {
     }
     return 0;
 }
+#ifdef GEN_ENABLE_TRACE
+const Scene *tg2v_scene_history(void) { return history; }
+#endif
 void tg2v_select_scene(const GVDP *v) {
     tg2v_matched_pieces = tg2v_margin_pieces = 0;
     tg2v_shown = NULL;

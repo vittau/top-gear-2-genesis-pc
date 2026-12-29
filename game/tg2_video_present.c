@@ -142,6 +142,9 @@ static void mix_sprites(GVDP *out, const GVDP *b) {
                 if (d < distance) { best = ib.link; distance = d; }
             }
         }
+#ifdef GEN_ENABLE_TRACE
+        tg2v_pairs_note(1, ia.link, distance < 96 ? best : -1);
+#endif
         if (best >= 0 && distance < 96) {
             used[best] = 1;
             unsigned q = tg2_sat_entry(b, best);
@@ -195,6 +198,9 @@ static void mix_pieces(const Scene *a, const Scene *b) {
             int d = abs(p->x - q->x) + abs(p->y - q->y);
             if (d < distance) { best = (int)j; distance = d; }
         }
+#ifdef GEN_ENABLE_TRACE
+        tg2v_pairs_note(0, (int)i, best);
+#endif
         if (best >= 0) {
             used[best] = 1;
             mixed_scene.pieces[i].x = mix(p->x, b->pieces[best].x);
@@ -251,6 +257,9 @@ static void presentation_begin(const GVDP *v) {
         if (phase) p->phase = *phase;
         else p->phase.valid = 0;
         capture_picture = 1;
+#ifdef GEN_ENABLE_TRACE
+        tg2v_pairs_capture(v, p, tg2v_scene_history());
+#endif
     }
     if (tg2v_present_frame < PRESENT_DELAY) return;
     uint64_t target = tg2v_present_frame - PRESENT_DELAY;
@@ -272,6 +281,7 @@ static void presentation_begin(const GVDP *v) {
                mix_reverse ? &tg2v_from_picture->scene : &tg2v_to_picture->scene);
     mix_reverse = 0;
 #ifdef GEN_ENABLE_TRACE
+    tg2v_pairs_pieces(&mixed_scene, tg2v_phase_num * 2 >= tg2v_phase_den);
     audit_begin();
 #endif
 }
@@ -320,16 +330,19 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
         tg2v_from_picture = tg2v_to_picture = NULL;
         /* An overdue frame is not presented: skip the whole synthesis so the
          * guest tick can be repaid sooner. Guest rendering is unaffected. */
-        if (tg2v_race60 && !genesis_frame_overdue() && nw == 256 && tg2_race_picture(v)) presentation_begin(v);
+        if (tg2v_race60 && !tg2_frame_overdue() && nw == 256 && tg2_race_picture(v)) presentation_begin(v);
     }
     /* Capture every row of an eligible picture, including transient raster
      * bands that use the original row producer below. */
     if (capture_picture && tg2v_pictures && line < PRESENT_ROWS) {
         tg2v_pictures[picture_index].row[line] = *v;
         tg2v_pictures[picture_index].road[line] = road_geometry(v, line);
+#ifdef GEN_ENABLE_TRACE
+        tg2v_pairs_row(&tg2v_pictures[picture_index], line);
+#endif
     }
     if (!tg2v_race60 || line >= PRESENT_ROWS || nw != 256 || !tg2_race_picture(v) || !tg2v_from_picture ||
-        genesis_frame_overdue()) {
+        tg2_frame_overdue()) {
         tg2v_draw_scanline(v, line, native, nw, out, w);
         return;
     }
@@ -395,6 +408,9 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
     mix_reverse = nearer_b;
     mix_sprites(row_vdp, nearer_b ? a : b);
     mix_reverse = 0;
+#ifdef GEN_ENABLE_TRACE
+    tg2v_pairs_sprites(row_vdp, line, nearer_b);
+#endif
     uint8_t indices[GVDP_MAX_WIDTH];
     uint32_t pixels[GVDP_MAX_WIDTH];
     static GVDPRasterRow filtered_raster;

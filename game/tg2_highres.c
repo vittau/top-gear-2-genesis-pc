@@ -1034,7 +1034,7 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
     int w1 = width / scale;
     if (w1 < native_w || w1 > 4096)
         return 0;
-    if (genesis_frame_overdue()) {
+    if (tg2_frame_overdue()) {
         /* The runner will not show this picture. Give it its height (rewind
          * keeps thumbnails) and nothing else. Building it all the same made a
          * slow host fall further behind on every frame it skipped, until the

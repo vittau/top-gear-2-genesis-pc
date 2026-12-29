@@ -4,6 +4,17 @@
 int tg2v_mode;
 int tg2v_race60;
 uint64_t tg2v_present_frame;
+int tg2_frame_overdue(void) {
+#ifdef GEN_ENABLE_TRACE
+    static int period = -1, count;
+    if (period < 0) {
+        const char *s = getenv("TG2_OVERDUE");
+        if (!s || sscanf(s, "%d:%d", &period, &count) != 2 || period < 1) period = count = 0;
+    }
+    if (period && tg2v_present_frame % (unsigned)period < (unsigned)count) return 1;
+#endif
+    return genesis_frame_overdue();
+}
 /* Explicit native layer winner for the optional S3 art filter. The raster
  * seam evaluates hardware sprites once and exposes the same priority inputs
  * that produced the native RGB row. Custom margin/HUD writes update its mask. */
