@@ -33,7 +33,8 @@ accept any RGB colour.
 | Group | Item | Summary | Spec |
 |---|---|---|---|
 | Pending from v0.1.0 | [Real-device checks](#real-device-checks) | Play Windows and Intel macOS on real hardware. Linux, Apple Silicon and the Steam Deck are done. | |
-| Pending from v0.1.0 | [Quiver Launcher listing](#quiver-launcher-listing) | Submitted by the owner on 2026-11-08; waiting for a Quiver maintainer to verify it. | |
+| Pending from v0.1.0 | [Quiver Launcher listing](#quiver-launcher-listing) | Done: listed (owner, 2026-12-29). | |
+| Pending from v0.1.0 | [RecompLauncher support](#recomplauncher-support) | Listed since 2026-11-11. Setup file ready for the next release; page art and text to correct. | |
 | Visual | [High-resolution rendering](#high-resolution-rendering) | Road, background, actors and poles shipped (experimental). S5 (HUD/effects/tunnels) and vector cars ([task 47](tasks/47-highres-cars.md)) are on `main`, and so are crash poses, jumps and wheel dust ([task 48](tasks/48-highres-crash-dust.md)). Messages, objects and poles are vectors too ([task 49](tasks/49-highres-objects-messages.md)). Stage backgrounds stay native for now (a large job, owner 2026-12-23). Next: S6 (60-fps qualification) and S7 (live scale). | [46](tasks/46-highres-s5.md) |
 | Visual | [NTSC filter and scanlines](#ntsc-filter-and-scanlines) | Blargg composite filter (`md_ntsc`) and *Animal Well*-style scanlines, with presets. **Paused (owner, 2026-11-09).** | [28](tasks/28-ntsc-scanlines.md) |
 | Visual | [HD menus, fonts and HUD pack](#hd-menus-fonts-and-hud-pack) | Optional replacement pack of faithful HD redraws, keyed by the original tiles. | |
@@ -65,10 +66,20 @@ the v0.7.1 fix still needs a confirmation from a Windows machine.
 
 ### Quiver Launcher listing
 
-Submitted by the owner on 2026-11-08, after v0.1.0 was published. It is
-waiting for a Quiver maintainer to verify it; nothing to do on our side until
-they reply. The window screenshot used in the form is
-`~/Pictures/tg2-quiver-screenshot.png` (outside git).
+Submitted by the owner on 2026-11-08, after v0.1.0 was published, and listed
+since (owner, 2026-12-29).
+
+### RecompLauncher support
+
+The game has [a page](https://recomplauncher.com/game/top-gear-2-genesis-pc) on
+recomplauncher.com since 2026-11-11, fed by our GitHub releases.
+
+- `recomplauncher.json` gives players one-click setup, options on the game's
+  page and save backups. It reaches them with the next release (see
+  [RELEASING.md](RELEASING.md#recomplauncher)). Not tried in the launcher yet.
+- The page shows the Super Nintendo box as its cover, and its description and
+  dates look like another version's. Correcting them needs the owner's
+  developer account there (created 2026-12-29, waiting for approval).
 
 ## Visual
 
