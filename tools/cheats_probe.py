@@ -13,11 +13,14 @@ then reads the guest WRAM back:
     tools/tg2_password.py;
   * the two-player flag at $FF189E, which the page must leave alone.
 
-With --race it boots a 1P race first and applies during it: the page must
-refuse and change no byte.
+During a race APPLY CHEAT must arm the next load and leave WRAM unchanged.
+The countdown case uses the TCP arm command to fit the short pre-GO window.
 
   python3 tools/cheats_probe.py                 # menu apply
-  python3 tools/cheats_probe.py --race          # refusal during a race
+  python3 tools/cheats_probe.py --race          # live 1P
+  python3 tools/cheats_probe.py --countdown     # player-started 1P before GO
+  python3 tools/cheats_probe.py --two-player    # live split screen
+  python3 tools/cheats_probe.py --start         # menu apply through race load
 
 Needs no third-party modules. The ROM is read for the descriptor table only.
 """
@@ -34,28 +37,10 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from tg2_both_route import route_steps, script_text
+from tg2_split_screen import build_script
 
-# Same controller-only route as tools/tg2_release_smoke.py: title -> main menu
-# -> 1P GAME row -> setup -> intro -> race.
-RACE_ROUTE = """\
-WAIT 1300
-PRESS START 8
-WAIT 960
-PRESS DOWN 8
-WAIT 1000
-PRESS DOWN 8
-WAIT 1055
-PRESS DOWN 8
-WAIT 1110
-PRESS DOWN 8
-WAIT 1165
-WAIT 1300
-PRESS START 8
-WAIT 1650
-PRESS START 7
-WAIT 900
-"""
+ROOT = Path(__file__).resolve().parents[1]
 
 # Guest addresses (docs/RAM_MAP.md, loader $023B50).
 RAM_RACE_INDEX = 0xFF16BE
@@ -69,14 +54,7 @@ RAM_PARTS_P2 = 0xFF1FB6
 ROM_RACE_TABLE = 0x1B8E8
 
 
-# The race route, but the first press waits 12000 guest frames so the probe can
-# open the page on the title screen, apply and close it before the route starts
-# a race. The cheat is armed, not merely written: it is installed at the race
-# load ($001E58) after the game has re-created the car.
-# The player's route, not RACE_ROUTE's demo/attract row: title -> main menu ->
-# 1P GAME (row 0) -> the game's own screens -> race. The $001E40 branch of the
-# top-level loop is the demo selector and never reads a player-chosen index, so
-# a qualification on it would prove nothing.
+# Leave time to apply on the title screen before testing the next load.
 START_ROUTE = """\
 WAIT 12000
 PRESS START 8
@@ -142,20 +120,32 @@ def wait_frames(port, current, count, timeout=180):
     raise TimeoutError(f'{count} frames did not elapse')
 
 
-def wait_race(port, log_path, timeout=240):
-    """Wait until a 1P race picture is on screen.
+def race_state(port):
+    return dict(vector=read_memory(port, 0xFF01EC, 4).hex(),
+                two_players=int.from_bytes(read_memory(port, RAM_TWO_PLAYERS, 2), 'big'),
+                phase=int.from_bytes(read_memory(port, 0xFF1866, 2), 'big', signed=True),
+                fade=int.from_bytes(read_memory(port, 0xFF22FA, 2), 'big'))
 
-    The runner prints "[VIDEO] ... picture Nx200" only while it presents the
-    cropped single-player race picture, so the marker proves the scripted
-    route reached the race and the simulation is live.
-    """
+
+def matches_race(state, mode):
+    return (state['vector'] in ('00004714', '000049cc')
+            and state['two_players'] == int(mode == 'two-player')
+            and (state['phase'] < 0 if mode == 'countdown' else state['phase'] > 0)
+            and state['fade'] == 0)
+
+
+def wait_race(port, mode, timeout):
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        text = log_path.read_text(errors='replace') if log_path.exists() else ''
-        if re.search(r'picture \d+x200', text):
-            return wait_frames(port, command(port, 'frame_info')['current_frame'], 90)
-        time.sleep(0.2)
-    raise TimeoutError('the scripted route never reached a race picture')
+    wait_frames(port, 0, 3000 if mode == 'two-player' else 1400, timeout)
+    while True:
+        state = race_state(port)
+        frame = command(port, 'frame_info')['current_frame']
+        if matches_race(state, mode):
+            return frame
+        if frame >= 7500 or time.monotonic() >= deadline:
+            break
+        time.sleep(0.01)
+    raise TimeoutError(f'route missed {mode} at frame {frame}: {state}')
 
 
 def press(port, button, hold=8):
@@ -250,8 +240,10 @@ def main():
     p.add_argument('--out', type=Path, default=ROOT / 'build/cheats')
     p.add_argument('--port', type=int, default=4470)
     group = p.add_mutually_exclusive_group()
-    group.add_argument('--race', action='store_true',
-                       help='boot a 1P race first and prove the mid-race refusal')
+    for mode, description in [('race', 'live 1P race'), ('countdown', '1P countdown'),
+                              ('two-player', 'live 2P race')]:
+        group.add_argument('--' + mode, dest='race', action='store_const', const=mode,
+                           help=f'prove APPLY CHEAT only arms during a {description}')
     group.add_argument('--start', action='store_true',
                        help='apply on the title screen, then let the scripted '
                             'route start a race: it must load the chosen one')
@@ -278,23 +270,28 @@ def main():
             '--turbo']
     if a.race or a.start:
         route = a.out / ('race.input' if a.race else 'start.input')
-        route.write_text(RACE_ROUTE if a.race else START_ROUTE)
+        if a.race == 'two-player':
+            script, _ = build_script(press_count=4, unpause_at=(3700,))
+            route.write_text(script.text())
+        elif a.race:
+            route.write_text(script_text(route_steps('sfx', 'B', 'direct')))
+        else:
+            route.write_text(START_ROUTE)
         argv += ['--input-script', str(route),
-                 '--max-frames', '6000' if a.race else '20000']
+                 '--max-frames', '8000' if a.race else '20000']
     else:
         argv += ['--max-frames', '5000']
     log_path = a.out / 'game.log'
     log = log_path.open('w')
     proc = subprocess.Popen(argv, cwd=a.exe.parent, env=env,
                             stdout=subprocess.DEVNULL, stderr=log)
-    report = dict(exe=str(a.exe), race=a.race,
-                  mode='refusal' if a.race else
-                       'start' if a.start else 'apply')
+    report = dict(exe=str(a.exe), race=bool(a.race),
+                  mode=a.race or ('start' if a.start else 'apply'))
     try:
         wait_server(a.port, proc, 30)
         frame = command(a.port, 'frame_info')['current_frame']
         if a.race:
-            frame = wait_race(a.port, log_path)
+            frame = wait_race(a.port, a.race, a.timeout)
         else:
             frame = wait_frames(a.port, frame, 400)
         report['frame'] = frame
@@ -310,16 +307,30 @@ def main():
                 presented=1)
 
         if a.race:
-            before = snapshot(a.port)
-            move_to(a.port, 'Money P1')
-            command(a.port, 'tg2_ui', action='right')
-            time.sleep(0.2)
-            move_to(a.port, 'APPLY CHEAT')
-            for _ in range(2):
+            if a.race != 'countdown':
+                for label in ('Country', 'Race', 'Difficulty', 'Money P1', 'Money P2',
+                              'Paint P1', 'Paint P2'):
+                    step_row(a.port, label, 1)
+                move_to(a.port, 'APPLY CHEAT')
                 command(a.port, 'tg2_ui', action='accept')
                 time.sleep(0.6)
+
+            before = snapshot(a.port)
+            report['state'] = race_state(a.port)
+            if a.race == 'countdown':
+                # Navigating every row can outlast the countdown. This command
+                # calls the same apply() as the confirming press.
+                command(a.port, 'tg2_cheats', action='arm', country=1, slot=1,
+                        stage=1, money=100, money2=100, parts=3, paint=1, paint2=2)
+            else:
+                command(a.port, 'tg2_ui', action='accept')
+                time.sleep(0.6)
+            report['state_after'] = race_state(a.port)
             after = snapshot(a.port)
-            command(a.port, 'screenshot', path=str(a.out / 'cheats-refused.png'))
+            for key in ('state', 'state_after'):
+                if not matches_race(report[key], a.race):
+                    raise RuntimeError(f'APPLY outside {a.race}: {key}={report[key]}')
+            command(a.port, 'screenshot', path=str(a.out / 'cheats-armed.png'))
             report['before'] = before
             report['after'] = after
             report['armed_only'] = before == after
@@ -416,7 +427,9 @@ def main():
         report['stderr_tail'] = log_path.read_text(errors='replace').splitlines()[-15:]
         (a.out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps({k: v for k, v in report.items()
-                          if k in ('mode', 'ok', 'checks', 'refused',
+                          if k in ('mode', 'ok', 'checks', 'state', 'state_after',
+                                   'armed_only',
+                                   'log_armed', 'log_installed',
                                    'log_password', 'expected_password',
                                    'applied', 'expected')}, indent=2))
     finally:
