@@ -3,13 +3,13 @@
 The Esc menu has exactly these categories, in this display and controller-focus
 order: **VIDEO, AUDIO, SYSTEM, MODS, SAVE STATES**. The launcher is unchanged.
 The layout maps the effective shared and game descriptors before menu creation;
-all setting keys, defaults, value callbacks and restart requirements are retained.
+all setting keys, defaults and value callbacks are retained.
 
 | Previous category | Current category | Existing rows |
 |---|---|---|
 | Display | VIDEO | Fullscreen; Window scale |
 | Graphics | VIDEO | Linear filter |
-| Video | VIDEO | Internal resolution (restart) |
+| Video | VIDEO | Internal resolution |
 | Audio | AUDIO | Volume; Unfiltered audio; Music volume; SFX volume |
 | Sound | AUDIO | RACE SOUND |
 | System | SYSTEM | Resume game; Quit game |
@@ -29,7 +29,7 @@ navigation at 1280×800, every original row visited, root/page captures and JSON
 inventories. The initial before/after inventories contain the same 20 labels and
 values. Controller changes save Linear filter Off→On, Internal resolution 2×→3×,
 Music volume 75→70 and SFX volume 60→55; relaunch shows those saved values.
-The restart row changes the next launch's value, retaining its existing latch.
+Internal resolution takes a changed value at the next race start (`HIGHRES.md`, S7).
 These are local hidden-window checks; owner acceptance and Deck playtest remain
 separate. See the worker report for exact commands, exits and the final SDL build.
 

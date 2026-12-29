@@ -200,7 +200,7 @@ captures: renderer, output/logical/viewport geometry, scale, texture/source
 sizes, pitch and saved/active/sampler values. Capture pairs and sidecars live
 under the named directories; `summary.json` records differences and manifests.
 The real menu paths are now **VIDEO → Linear filter** and **VIDEO → Internal
-resolution (restart)**; the earlier Graphics references above describe the
+resolution**; the earlier Graphics references above describe the
 historical boundary-fix validation.
 
 A preliminary development build used Homebrew **sdl2-compat 2.32.74** and showed
@@ -218,7 +218,7 @@ The native artwork keeps its original detail, positions and integer-N× size;
 there is no LOD promotion, independent filter preference, or S4 implementation.
 Linear Off retains the accepted nearest expansion and road renderer. Default
 Off and the saved `linear_filter` key are unchanged; the filter is live, while
-Internal resolution still applies on restart.
+Internal resolution applies at the next race start.
 
 The game reuses `GameVideo`'s immutable presented-raster seam. The native
 foreground mask follows the actual Genesis winner (high sprite, high A, high

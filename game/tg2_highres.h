@@ -30,10 +30,14 @@ struct GVDP;
 /* Presented render scale: 1 = stock, up to 4 (docs/HIGHRES.md §6). The single
  * place the whole port reads the scale from: the engine's "Internal
  * resolution" row (decision 4, GameSpec.internal_scale) or the
- * TG2_HIGHRES_SCALE environment override for automated captures. Cached at
- * first use, so a change applies on the next launch (the row says so). */
+ * TG2_HIGHRES_SCALE environment override for automated captures. The value is
+ * latched: a change of the row is only seen by tg2_highres_latch_scale(). */
 #define TG2_HIGHRES_MAX_SCALE 4
 int tg2_highres_scale(void);
+/* Take over the requested scale. Called when a race starts (tg2_spec.c), before
+ * its first picture. Returns 1 when the scale changed: the caller must then
+ * drop every picture and art cache (tg2_video_reset). */
+int tg2_highres_latch_scale(void);
 
 /* The existing live Linear Filter option, paid for only in N x races. */
 int tg2_highres_linear_filter(void);

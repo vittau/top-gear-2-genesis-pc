@@ -3,13 +3,15 @@
  * IRQ vectors point to installed RAM code; the engine resolves RAM execution
  * through recomp_call_addr. The stock build is byte-identical to the original
  * 4:3 port. The optional "60 fps race" mode is described below and in
- * docs/FRAMERATE.md; its preference is latched at each race start. */
+ * docs/FRAMERATE.md; its preference is latched at each race start, and so is
+ * the internal resolution (docs/HIGHRES.md, S7). */
 #include "game_spec.h"
 #include "tg2_icon.h"
 #include "tg2_controls.h"
 #include "genesis_runtime.h"
 #include "tg2_race.h"
 #include "tg2_video.h"
+#include "tg2_highres.h"
 #include "tg2_options.h"
 #include "tg2_cheats.h"
 #include "tg2_audio.h"
@@ -44,15 +46,22 @@ static void tg2_password_trace_command(int id, const char *json)
 #endif
 /* The guest always runs at stock cycle cost. Only the host video adapter
  * uses this race-latched preference; no IRQ hooks or temporary RAM writes. */
-static int s_race60, s_race_live;
+static int s_race60, s_race_live, s_in_race;
 static void tg2_frame_pre(uint64_t frame_count)
 {
     tg2_audio_frame_pre();          /* BOTH: writer-routed second sound chip */
+    /* The race V-int vector is installed before the first race picture and
+     * outlives countdown, pauses and fades, so one race never mixes scales.
+     * Loading a state or rewinding from one race into another is no race
+     * start: the current scale stays, as the 60 fps preference does. */
+    int in_race = tg2_race_in_progress();
+    if (in_race && !s_in_race && tg2_highres_latch_scale()) tg2_video_reset();
+    s_in_race = in_race;
     int live = tg2_race_tick_active();
     if (live && !s_race_live) s_race60 = tg2_race60_requested();
     s_race_live = live;
     /* APPLY only arms the next load while either player's race is in progress. */
-    tg2_cheats_frame_pre(tg2_race_in_progress());
+    tg2_cheats_frame_pre(in_race);
     tg2_video_frame(frame_count, live && s_race60);
 }
 
@@ -197,8 +206,7 @@ static uint32_t tg2_state_resume_pc(void) { return s_state_resume_site; }
 /* Experimental render scale (owner decisions 4, 5 and 6). `values` are the
  * settings.ini internal_scale numbers tg2_highres_scale() understands, in row
  * order; 1 keeps the stock picture. The shared launcher and runtime row use
- * this vocabulary; changes require restart. NTSC exclusion and live switching
- * remain S7 work. */
+ * this vocabulary; tg2_frame_pre applies a change when the next race starts. */
 static const int tg2_internal_scales[] = {1, 2, 3, 4};
 static const char *const tg2_internal_scale_labels[] = {
     "1x (off)", "2x", "3x", "4x"};
@@ -206,10 +214,10 @@ static const GameInternalScale tg2_internal_scale = {
     tg2_internal_scales, tg2_internal_scale_labels, 4,
     "Experimental: redraws the road, scenery, cars, HUD, weather and tunnels "
     "at N times the resolution. The skyline, some special pieces and "
-    "two-player races stay native. Applies next launch. 1x (off) restores the "
-    "stock picture.",
+    "two-player races stay native. Applies at the next race start. 1x (off) "
+    "restores the stock picture.",
     "Experimental: road, scenery, cars, HUD and weather are redrawn at 2x-4x. "
-    "Applies next launch."};
+    "A change made in the game applies at the next race start."};
 
 static void tg2_vblank(void) { recomp_call_addr(0xFF01EAu); }
 static void tg2_hblank(void) { recomp_call_addr(0xFFF9FEu); }
