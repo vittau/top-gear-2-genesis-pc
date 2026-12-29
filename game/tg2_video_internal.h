@@ -48,6 +48,14 @@ typedef struct {
     short part;                 /* scenery part, or -1: a car               */
     unsigned char kind, beside; /* beside: the game's horizontal cull took it */
 } Piece;
+/* The V-ints whose physics a picture shows; 0 when its build was not seen.
+ * The game copies the view, the cars and the road's inputs at the start of the
+ * build. The skyline is one picture older: its heading ($FF18DE) comes from
+ * the V-int, which has only seen the view of the picture before. */
+typedef struct {
+    uint64_t sampled, sky_sampled;
+    unsigned sky;               /* plane-B scroll of the skyline            */
+} PictureTime;
 typedef struct {
     Piece pieces[MAX_PIECES];
     ScenePart parts[MAX_PARTS];
@@ -56,6 +64,7 @@ typedef struct {
     Tg2ActorSet actors;
     short sat_piece[64];
     unsigned count, serial, sat_size;
+    PictureTime time;
     unsigned char sat[512];
     /* Start/finish banner ($8A): unclipped edges, native pixels from the
      * screen centre (hook $BA26). */
@@ -63,14 +72,18 @@ typedef struct {
     int banner;
     Tg2Tunnel tunnel;            /* projected portals (tg2_effects.h) */
 } Scene;
-enum { PRESENT_HISTORY = 8, PRESENT_ROWS = 224, PRESENT_DELAY = 3 };
+enum { PRESENT_HISTORY = 8, PRESENT_ROWS = 224 };
+/* A picture appears when the next one is sampled, so the newer end of a pair
+ * is there two builds after the older one was sampled: 3 + 3 V-ints, less the
+ * one that has passed. The skyline needs one build more. */
+enum { PRESENT_DELAY = 5, SKY_DELAY = PRESENT_DELAY + 3 };
 typedef struct { int left, right, valid; } RoadGeometry;
 typedef struct {
     GVDP row[PRESENT_ROWS];
     RoadGeometry road[PRESENT_ROWS];
     Scene scene;
     Tg2RoadPhase phase;          /* the emitter inputs of this picture */
-    uint64_t frame;
+    PictureTime time;
     int valid;
 } Picture;
 typedef struct {
@@ -146,6 +159,7 @@ extern Tg2VideoScrollRow tg2v_rows[240];
 void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                      uint32_t *out, int w);
 void tg2v_select_scene(const GVDP *v);
+const PictureTime *tg2v_newest_time(void);
 /* Whether row `y` of a sprite put at `x` has a pixel in the native 256. */
 int tg2v_row_in_native(const GVDP *v, const Piece *p, int x, int y);
 /* Qualification only (tg2_video_pairs.c, TG2_PAIR_LOG=path): where every
@@ -158,6 +172,10 @@ void tg2v_pairs_row(const Picture *p, int line);
 void tg2v_pairs_pieces(const Scene *mixed, int nearer_b);
 const Scene *tg2v_mixed_scene(void);
 void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b);
+void tg2v_pairs_built(const Scene *s);
+void tg2v_pairs_vint(void);
+void tg2v_pairs_time(void);
+void tg2v_pairs_sky(int line, const Picture *from, const Picture *to, unsigned num, unsigned den, unsigned row, unsigned drawn);
 #endif
 /* 60 fps: hand the farther endpoint to the effects painter. */
 void tg2v_blend_effects(void);

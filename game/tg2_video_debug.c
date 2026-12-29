@@ -45,8 +45,8 @@ void tg2_video_command(int id, const char *json) {
                   ",\"race60\":%d,\"presentation_delay_frames\":%d,\"presentation_frame\":%llu,"
                   "\"from_frame\":%llu,\"to_frame\":%llu,\"phase_num\":%u,\"phase_den\":%u",
                   tg2v_race60, PRESENT_DELAY, (unsigned long long)tg2v_present_frame,
-                  (unsigned long long)(tg2v_from_picture ? tg2v_from_picture->frame : 0),
-                  (unsigned long long)(tg2v_to_picture ? tg2v_to_picture->frame : 0), tg2v_phase_num, tg2v_phase_den);
+                  (unsigned long long)(tg2v_from_picture ? tg2v_from_picture->time.sampled : 0),
+                  (unsigned long long)(tg2v_to_picture ? tg2v_to_picture->time.sampled : 0), tg2v_phase_num, tg2v_phase_den);
     n += snprintf(out + n, sizeof out - n,
                   ",\"road_phase_captures\":%u,\"road_phase_lookups\":%u,\"road_phase_misses\":%u,"
                   "\"road_phase_rows\":%llu,\"road_phase_family_kept\":%llu,"

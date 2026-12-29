@@ -141,6 +141,121 @@ def run(args):
     return code or (report(out / 'pairs.csv', args.list) if args.race60 else 0)
 
 
+def speed(path, listed=0):
+    """How evenly the drawn race moves: every drawn position is looked up in the
+    physics' own record of it, V-int by V-int, which gives the moment it shows.
+    From one shown frame to the next that moment must advance by as many V-ints."""
+    vint, built, drawn, sky, objects, frames, parts = {}, {}, {}, {}, {}, {}, {}
+    facts = Counter()
+    for line in path.open():
+        f = line.rstrip('\n').split(',')
+        if f[0] == 'V':
+            vint[int(f[1])] = dict(late=f[2] == '1', view=int(f[3]), heading=int(f[4]), cars=list(map(int, f[5:])))
+        elif f[0] == 'S':
+            built[int(f[1])] = dict(sampled=int(f[2]), view=int(f[4]), heading=int(f[5]), cars=list(map(int, f[6:])))
+        elif f[0] == 'T':
+            drawn[int(f[1])] = (int(f[2]), int(f[3]), int(f[4]) / int(f[5]))
+        elif f[0] == 'K':
+            sky[int(f[1])] = (int(f[3]), int(f[4]), int(f[5]) / int(f[6]))
+            facts['sky scroll not that of the picture'] += f[-1] == '1' and len(f) == 11
+        elif f[0] == 'C':
+            frames[int(f[1])] = int(f[2])
+        elif f[0] == 'O' and int(f[1]) in frames:
+            objects[frames[int(f[1])], f[2], f[3]] = (int(f[4]), int(f[5]))
+        elif f[0] == 'D' and f[7] == '1':       # where the object stands
+            parts.setdefault(int(f[1]), []).append(((f[2], f[3]), (int(f[5]), int(f[6]))))
+
+    def moment(series, value, near):
+        """When the physics had this value, searched around V-int `near`."""
+        for at in range(near - 14, near + 15):
+            a, b = series.get(at), series.get(at + 1)
+            if a is not None and b is not None and a <= value <= b:
+                still = a == b or (value == b and series.get(at + 2) == b)
+                return None if still else at + (value - a) / (b - a)
+        return None
+
+    def lerp(pair, key, i=None):
+        a, b = (built[s][key] if i is None else built[s][key][i] for s in pair[:2])
+        return a + (b - a) * pair[2]
+
+    views = {at: v['view'] for at, v in vint.items()}
+    count = min((len(v['cars']) for v in vint.values()), default=0)
+    cars = [{at: v['cars'][i] for at, v in vint.items()} for i in range(count)]
+    order = sorted(built)
+    for serial in order:
+        b, at = built[serial], vint.get(built[serial]['sampled'])
+        if at:
+            facts['pictures'] += 1
+            facts['view not of the sampled V-int'] += b['view'] != at['view']
+            facts['a car not of the sampled V-int'] += b['cars'][:count] != at['cars'][:count]
+        before = built.get(serial - 1)
+        after = before and vint.get(before['sampled'] + 1)
+        if after:
+            facts['sky not of the previous picture'] += b['heading'] != after['heading']
+    facts['picture time not that of its scene'] = sum(s in built and built[s]['sampled'] != at for at, s in frames.items())
+    gaps = Counter(built[b]['sampled'] - built[a]['sampled'] for a, b in zip(order, order[1:]))
+    times = {name: {} for name in ('view', 'car', 'object', 'sky')}
+    for at, pair in drawn.items():
+        if pair[0] not in built or pair[1] not in built:
+            continue
+        start, end = built[pair[0]]['sampled'], built[pair[1]]['sampled']
+        times['view'][at] = moment(views, lerp(pair, 'view'), start)
+        near = min(range(count), key=lambda i: abs(built[pair[0]]['cars'][i] - built[pair[0]]['view']), default=None)
+        if near is not None:
+            times['car'][at] = near, moment(cars[near], lerp(pair, 'cars', near), start)
+        # A roadside object by its pixels: the one that moves furthest. Half a
+        # pixel of rounding is 0.03 V-int or less over 45 pixels.
+        best = 44
+        for key, (x, y) in parts.get(at, []):
+            a, b = objects.get((pair[0], *key)), objects.get((pair[1], *key))
+            for i, value in enumerate((x, y)):
+                if a and b and abs(b[i] - a[i]) > best:
+                    best = abs(b[i] - a[i])
+                    times['object'][at] = start + (value - a[i]) / (b[i] - a[i]) * (end - start)
+        if pair[2] in (0, 1):
+            times['object'][at] = [start, end][int(pair[2])]
+    for at, (a, b, part) in sky.items():
+        if a - 1 in built and b - 1 in built:
+            start, end = built[a - 1]['sampled'], built[b - 1]['sampled']
+            times['sky'][at] = start + (end - start) * part
+    def unsteady(at):
+        """The physics itself changed speed inside the pictures around `at`."""
+        ends = [built[s]['sampled'] for f in (at, at - 1) for s in drawn.get(f, ())[:2] if s in built]
+        steps = [views[i + 1] - views[i] for i in range(min(ends, default=0), max(ends, default=0))
+                 if i in views and i + 1 in views]
+        return bool(steps) and max(steps) - min(steps) > .1 * max(steps)
+
+    result, bad = dict(facts=dict(facts), build_gaps=dict(sorted(gaps.items()))), 0
+    for name, series in times.items():
+        ratios, behind, off = [], Counter(), []
+        shown = sorted(series)
+        for a, b in zip(shown, shown[1:]):
+            x, y = series[a], series[b]
+            if name == 'car':
+                if x[0] != y[0]:
+                    continue
+                x, y = x[1], y[1]
+            if x is None or y is None or b - a > 7:
+                continue
+            ratios.append((y - x) / (b - a))
+            behind[round(b - y, 1)] += 1
+            if abs(ratios[-1] - 1) > .1:
+                off.append((b, round(ratios[-1], 2)))
+        ratios.sort()
+        if ratios:
+            result[name] = dict(steps=len(ratios), off_by_10_percent=len(off), slowest=round(ratios[0], 2),
+                                fastest=round(ratios[-1], 2),
+                                steps_by_speed={f'{a}-{b}': sum(a <= r < b for r in ratios) for a, b in
+                                                ((-99, .75), (.75, .9), (.9, 1.1), (1.1, 1.25), (1.25, 99))}, vints_behind=dict(sorted(behind.items())))
+            if name == 'view':
+                result[name]['off_while_the_physics_changed_speed'] = sum(unsteady(at) for at, _ in off)
+            if listed:
+                result[name]['off'] = off[:listed]
+            bad += len(off)
+    print(json.dumps(result))
+    return int(bad > 0)
+
+
 def report(path, listed=0):
     totals, visible, kinds, pictures = defaultdict(Counter), Counter(), Counter(), defaultdict(set)
     counts, errors, last_serial, cut = Counter(), [], 0, set()
@@ -214,11 +329,16 @@ def main():
     for s in (a, b):
         s.add_argument('--exe', type=Path, default=ROOT / 'build/TG2Recomp')
         s.add_argument('--rom', type=Path, default=Path.home() / 'roms/genesis/tg2.bin')
+    c = sub.add_parser('speed')
+    c.add_argument('log', type=Path)
+    c.add_argument('--list', type=int, default=0)
     c = sub.add_parser('report')
     c.add_argument('log', type=Path)
     c.add_argument('--list', type=int, default=0)
     args = p.parse_args()
-    return report(args.log, args.list) if args.command == 'report' else {'record': record, 'run': run}[args.command](args)
+    if args.command in ('report', 'speed'):
+        return {'report': report, 'speed': speed}[args.command](args.log, args.list)
+    return {'record': record, 'run': run}[args.command](args)
 
 
 if __name__ == '__main__':
