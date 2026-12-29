@@ -113,7 +113,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
         unsigned size = v->vram[(e + 2) & 65535], attr = tg2_word(v->vram, e + 4);
         int sw = (((size >> 2) & 3) + 1) * 8, sh = ((size & 3) + 1) * 8;
         if (line >= y && line < y + sh) {
-            if (++on_line > 16)
+            if (++on_line > 16 && !gvdp_unlimited_sprites())
                 break;
             int xword = tg2_word(v->vram, e + 6) & 1023;
             if (!xword && on_line > 1)
@@ -175,7 +175,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                 }
             }
             budget -= sw;
-            if (budget <= 0)
+            if (budget <= 0 && !gvdp_unlimited_sprites())
                 break;
         }
     }

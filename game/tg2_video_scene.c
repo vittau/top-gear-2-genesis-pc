@@ -244,7 +244,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
         unsigned e=tg2_sat_entry(v, sat.link),sz=v->vram[(e+2)&65535],attr=tg2_word(v->vram,e+4);
         int y=(tg2_word(v->vram,e)&1023)-128,h=((sz&3)+1)*8,w=(((sz>>2)&3)+1)*8;
         if(line>=y && line<y+h) {
-            if(++on_line>16)break;
+            if(++on_line>16 && !gvdp_unlimited_sprites())break;
             int xword=tg2_word(v->vram,e+6)&1023;
             if(!xword && on_line>1)break;
             int actor=tg2v_promoted_sat(sat.link), flame=tg2_actors_flame(sat.link);
@@ -267,7 +267,7 @@ void tg2v_actor_native_row(const GVDP *v,int line,int nw,const uint32_t *native,
                     owners[x]=tread?TG2_FRONT_TREAD:piece<0?65535:piece+1;
                 }
             }
-            budget-=w;if(budget<=0)break;
+            budget-=w;if(budget<=0 && !gvdp_unlimited_sprites())break;
         }
     }
     int offset=((int)free_row->width-nw)/2;

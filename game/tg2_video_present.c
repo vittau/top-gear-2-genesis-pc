@@ -138,15 +138,18 @@ static void put_word(unsigned char *p, unsigned a, unsigned x) {
  * part keeps its own counterpart (a pole's head rises over its shaft); when
  * the object changed size, all of it follows the anchor. An object that is
  * not in the other picture stays where the nearer one has it. */
-static struct { short x, y; } part_shift[MAX_PARTS];
+static struct { short x, y, partner; } part_shift[MAX_PARTS];   /* partner: the same part at any size, or -1 */
 static void mix_parts(const Scene *a, const Scene *b) {
     for (unsigned i = 0; i < a->part_count; ++i) {
         const ScenePart *from = &a->parts[i], *to = NULL, *anchor = NULL;
+        part_shift[i].partner = -1;
         for (unsigned j = 0; j < b->part_count && !to; ++j) {
             const ScenePart *q = &b->parts[j];
             if (!tg2v_same_object(q, from)) continue;
             if (q->first == (int)j) anchor = q;
-            if (q->record == from->record && q->nth == from->nth && q->model == from->model) to = q;
+            if (q->record != from->record || q->nth != from->nth) continue;
+            part_shift[i].partner = (short)j;
+            if (q->model == from->model) to = q;
         }
         if (!to) { from = &a->parts[from->first]; to = anchor; }
         part_shift[i].x = (short)(to ? mix(from->x, to->x) - from->x : 0);
@@ -200,6 +203,54 @@ static void mix_sprites(GVDP *out, const GVDP *b, const Scene *near, const Scene
                     mix_wrap(ay, tg2_word(b->vram, q) & 1023, 1023));
     }
 }
+/* The rows of each sprite that a real picture displays, by table entry: the VDP
+ * stops a line at 16 sprites or 256 pixels, or at a sprite at x = 0, with which
+ * the game hides what stands behind a crest. The nearer picture decides for the
+ * synthesized one, or a foot or a whole line of an object would come and go
+ * with the rounding of the positions in between. */
+static uint32_t shown_rows[2][64];                              /* nearer, other */
+static void note_shown_rows(const GVDP *v, uint32_t *rows) {
+    static struct { unsigned char sprites, cells, full; } lines[1024 + 32];
+    int limited = !gvdp_unlimited_sprites();
+    memset(lines, 0, sizeof lines);
+    memset(rows, 0, sizeof shown_rows[0]);
+    for (Tg2Sat s = {0, 64}; s.left && s.link < 64; tg2_sat_advance(v, &s)) {
+        unsigned e = tg2_sat_entry(v, s.link), size = v->vram[(e + 2) & 65535];
+        unsigned y = tg2_word(v->vram, e) & 1023;
+        for (unsigned r = 0; r < ((size & 3) + 1) * 8; ++r) {
+            if (lines[y + r].full) continue;
+            ++lines[y + r].sprites;
+            if ((limited && lines[y + r].sprites > 16) ||
+                (lines[y + r].sprites > 1 && !(tg2_word(v->vram, e + 6) & 1023))) { lines[y + r].full = 1; continue; }
+            rows[s.link] |= (uint32_t)1 << r;
+            lines[y + r].cells += (unsigned char)(((size >> 2) & 3) + 1);
+            if (limited && lines[y + r].cells >= 32) lines[y + r].full = 1;
+        }
+    }
+}
+static struct { unsigned entry, y; } hidden[64];
+static unsigned hidden_count;
+/* Take the other sprites off this line. Returns 1 when what stays is more than
+ * the VDP draws on one: sprites meet on a line that they do not share in the
+ * real picture. */
+static int show_rows(GVDP *out, int line) {
+    unsigned sprites = 0, cells = 0;
+    hidden_count = 0;
+    for (Tg2Sat s = {0, 64}; s.left && s.link < 64; tg2_sat_advance(out, &s)) {
+        unsigned e = tg2_sat_entry(out, s.link), size = out->vram[(e + 2) & 65535], y = tg2_word(out->vram, e);
+        unsigned row = (unsigned)line + 128 - (y & 1023);
+        if (row >= ((size & 3) + 1) * 8) continue;
+        if (shown_rows[0][s.link] >> row & 1 && tg2_word(out->vram, e + 6) & 1023) {
+            ++sprites;
+            cells += ((size >> 2) & 3) + 1;
+        } else {
+            hidden[hidden_count].entry = e;
+            hidden[hidden_count++].y = y;
+            put_word(out->vram, e, 0);
+        }
+    }
+    return sprites > 16 || cells > 32;
+}
 /* The game leaves objects and cars beside the native picture out of its sprite
  * table (Piece.beside). What moves into it on the way to the other picture gets a
  * free entry, behind the nearer objects as the game links them. */
@@ -216,7 +267,31 @@ int tg2v_row_in_native(const GVDP *v, const Piece *p, int x, int y) {
         if (tg2_sprite_texel(v, p->attr, i, y, w, h)) return 1;
     return 0;
 }
-static void enter_sprites(const Scene *a) {
+/* The rows that the other picture displays of the same sprite. */
+static uint32_t other_rows(const Scene *a, const Piece *p, const Scene *b, uint32_t unknown) {
+    if (p->part < 0) return unknown;
+    const ScenePart *own = &a->parts[p->part];
+    int partner = part_shift[p->part].partner;
+    for (int k = 0; partner >= 0 && k < 64; ++k) {
+        const Piece *q = b->sat_piece[k] < 0 ? NULL : &b->pieces[b->sat_piece[k]];
+        if (q && q->part == partner && q->attr == p->attr && q->size == p->size &&
+            q->x - b->parts[partner].x == p->x - own->x && q->y - b->parts[partner].y == p->y - own->y)
+            return shown_rows[1][k];
+    }
+    return unknown;
+}
+/* A listed sprite on the native edge can have rows without a pixel inside it.
+ * What the nearer picture does with those cannot be seen: ask the other one. */
+static void complete_rows(const Scene *a, const Scene *b, const GVDP *v) {
+    for (int k = 0; k < 64 && a->count; ++k) {
+        const Piece *p = a->sat_piece[k] < 0 ? NULL : &a->pieces[a->sat_piece[k]];
+        if (!p || (p->x >= 0 && p->x + (int)(((p->size >> 2) & 3) + 1) * 8 <= 256)) continue;
+        uint32_t rows = other_rows(a, p, b, 0) & ~shown_rows[0][k];
+        for (int y = 0; y < (int)((p->size & 3) + 1) * 8; ++y)
+            if (rows >> y & 1 && !tg2v_row_in_native(v, p, p->x, y)) shown_rows[0][k] |= (uint32_t)1 << y;
+    }
+}
+static void enter_sprites(const Scene *a, const Scene *b) {
     int entries = (int)a->sat_size / 8;
     for (int i = 0; i < (int)a->count && entries && entries + (int)entering_count < 64; ++i) {
         if (!a->pieces[i].beside || !in_native(&mixed_scene.pieces[i])) continue;
@@ -233,6 +308,7 @@ static void enter_sprites(const Scene *a) {
         entering[entering_count].link = link;
         entering[entering_count++].after = after;
         mixed_scene.sat_piece[link] = (short)i;
+        shown_rows[0][link] = other_rows(a, &a->pieces[i], b, ~(uint32_t)0);
     }
 }
 static unsigned char entering_undo[MAX_ENTERING][9];
@@ -337,7 +413,7 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         actor->y=fmax(actor->gy,fmin(actor->gy+255.0/256,actor->y));
     }
     entering_count = 0;
-    if (tg2v_phase_num) enter_sprites(a);       /* the game's own picture stays as it is */
+    if (tg2v_phase_num) enter_sprites(a, b);    /* the game's own picture stays as it is */
 }
 /* The game shows a picture by swapping its two raster lists. Watch every
  * frame, also those a late runner will not show: after two swaps the pointer
@@ -387,8 +463,16 @@ static void presentation_begin(const GVDP *v) {
     tg2v_phase_num = (unsigned)(target - tg2v_from_picture->frame);
     if (!tg2v_phase_den) { tg2v_phase_den = 1; tg2v_phase_num = 0; }
     mix_reverse = tg2v_phase_num * 2 >= tg2v_phase_den;
-    mix_pieces(mix_reverse ? &tg2v_to_picture->scene : &tg2v_from_picture->scene,
-               mix_reverse ? &tg2v_from_picture->scene : &tg2v_to_picture->scene);
+    /* Line 0 of a picture that is being copied is still to come. */
+    const Picture *ends[2] = {mix_reverse ? tg2v_to_picture : tg2v_from_picture,
+                              mix_reverse ? tg2v_from_picture : tg2v_to_picture};
+    const GVDP *top[2];
+    for (int i = 0; i < 2; ++i) {
+        top[i] = capture_picture && ends[i] == &tg2v_pictures[picture_index] ? v : &ends[i]->row[0];
+        note_shown_rows(top[i], shown_rows[i]);
+    }
+    mix_pieces(&ends[0]->scene, &ends[1]->scene);
+    complete_rows(&ends[0]->scene, &ends[1]->scene, top[0]);
     mix_reverse = 0;
 #ifdef GEN_ENABLE_TRACE
     tg2v_pairs_pieces(&mixed_scene, tg2v_phase_num * 2 >= tg2v_phase_den);
@@ -523,6 +607,8 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                 nearer_b ? &tg2v_from_picture->scene : &tg2v_to_picture->scene);
     mix_reverse = 0;
     link_entering(row_vdp);
+    int unlimited = gvdp_unlimited_sprites();
+    if (tg2v_phase_num && show_rows(row_vdp, line)) gvdp_set_unlimited_sprites(1);
 #ifdef GEN_ENABLE_TRACE
     tg2v_pairs_sprites(row_vdp, line, nearer_b);
 #endif
@@ -549,6 +635,11 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
     tg2v_synthesizing = 0;
     tg2v_shown = saved;
     put_word(row_vdp->vram, scroll_slot, scroll_saved);
+    gvdp_set_unlimited_sprites(unlimited);
+    while (hidden_count) {
+        --hidden_count;
+        put_word(row_vdp->vram, hidden[hidden_count].entry, hidden[hidden_count].y);
+    }
     unlink_entering(row_vdp);
     for (unsigned i = 0; i < sprite_undo_count; ++i) {
         put_word(row_vdp->vram, sprite_undo_addr[i], sprite_undo_y[i]);
