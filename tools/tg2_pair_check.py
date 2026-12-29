@@ -15,7 +15,9 @@ object it belongs to, named by its entry in the track's object list.
 
 Run `record` and `run` under the heavy lock. Everything they write comes from
 the ROM: keep it in the ignored build directory. `run` and `report` exit with 1
-when a visible sprite was drawn outside its object's path.
+when a visible sprite was drawn outside its object's path, or not displayed.
+`run --route FILE.input --frames N` checks a whole input script instead, such
+as the regression route.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -72,27 +74,52 @@ def record(args):
     return code
 
 
+def action(keys, frame, out):
+    if keys is None:
+        return [f'SCREENSHOT {out / f"f{frame:05d}.png"}']
+    if keys == 'end':
+        return [f'DUMP_RAM {out / "end.ram"}']
+    return ['RELEASE'] + [f'HOLD {b}' for i, b in enumerate(BUTTON_ORDER) if int(keys, 16) & 1 << i]
+
+
+def script_with(script, actions, out):
+    """Put the photographs into a complete script, at its own frame numbers."""
+    lines, frame, pending = [], 1, sorted(at for at, _ in actions)
+    for line in script:
+        if not line.startswith('WAIT '):
+            lines += [line] if not line.startswith('EXIT') else []
+            continue
+        end = frame + int(line.split()[1])
+        while pending and pending[0] < end:
+            at = pending.pop(0)
+            lines += [f'WAIT {at - frame}'] * (at > frame) + action(None, at, out)
+            frame = at
+        lines += [f'WAIT {end - frame}'] * (end > frame)
+        frame = end
+    return lines, frame
+
+
 def run(args):
     source = args.route.resolve()
-    data = json.loads((source / 'route.json').read_text())
     name = args.name or f'{args.widescreen.replace(":", "x")}-{args.scale}x' + ('' if args.race60 else '-stock')
+    if source.is_file():
+        data, start, script, source = dict(route=[], frames=args.frames), 0, source.read_text().splitlines(), source.parent
+    else:
+        data, start = json.loads((source / 'route.json').read_text()), 120
+        script = [f'WAIT {start - 1}', f'LOAD_STATE {source / "race.state"}']
     out = source / name
     out.mkdir(parents=True, exist_ok=True)
-    start = 120
-    lines, previous = [f'WAIT {start - 1}', f'LOAD_STATE {source / "race.state"}'], 0
-    actions = [(e['frame'], e['keys']) for e in data['route']] + [(at, None) for at in args.shots]
     length = args.frames or data['frames']
-    actions = [a for a in actions if a[0] < length - 1]
-    for frame, keys in sorted(actions, key=lambda a: a[0]):
+    actions = [(e['frame'], e['keys']) for e in data['route']] + [(at, None) for at in args.shots]
+    if start:
+        actions.append((length - 1, 'end'))
+    lines, previous = script_with(script, actions, out) if not start else (script, 0)
+    for frame, keys in sorted((a for a in actions if start and a[0] < length), key=lambda a: a[0]):
         if frame > previous:
             lines.append(f'WAIT {frame - previous}')
             previous = frame
-        if keys is None:
-            lines.append(f'SCREENSHOT {out / f"f{frame:05d}.png"}')
-        else:
-            lines.append('RELEASE')
-            lines += [f'HOLD {b}' for i, b in enumerate(BUTTON_ORDER) if int(keys, 16) & 1 << i]
-    lines += [f'WAIT {length - 1 - previous}', f'DUMP_RAM {out / "end.ram"}', 'WAIT 100000']
+        lines += action(keys, frame, out)
+    lines.append('WAIT 100000')
     (out / 'route.input').write_text('\n'.join(lines) + '\n')
     (out / 'settings.ini').write_text('[meta]\nsettings_version = 2\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('TG2_', 'GENESIS_'))}
@@ -110,13 +137,13 @@ def run(args):
     (out / 'hashes.txt').write_text(''.join(f'{f} {h}\n' for f, h in hashes))
     print(json.dumps(dict(run=f'{source.name}/{name}', exit=code, manifests=manifest_counts(out), hashes=len(hashes),
                           digest=hashlib.sha256((out / 'hashes.txt').read_bytes()).hexdigest()[:16],
-                          ram=hashlib.sha256((out / 'end.ram').read_bytes()).hexdigest()[:16])))
+                          ram=hashlib.sha256((out / 'end.ram').read_bytes()).hexdigest()[:16] if start else None)))
     return code or (report(out / 'pairs.csv', args.list) if args.race60 else 0)
 
 
 def report(path, listed=0):
     totals, visible, kinds, pictures = defaultdict(Counter), Counter(), Counter(), defaultdict(set)
-    counts, errors, last_serial = Counter(), [], 0
+    counts, errors, last_serial, cut = Counter(), [], 0, set()
     for line in path.open():
         f = line.rstrip('\n').split(',')
         if f[0] == 'P':
@@ -134,8 +161,13 @@ def report(path, listed=0):
             last_serial = serial or last_serial
         elif f[0] == 'R':
             counts['SAT or tiles changed inside a picture'] += 1
-        elif f[0] == 'G':
-            counts[('car' if f[2] == '00' else 'scenery') + ' sprites missing inside the native edge'] += 1
+        elif f[0] == 'H':
+            car = f[2] == '00'
+            where = 'crossing the native edge' if f[7] == '1' else 'inside the native 256'
+            counts[f'{"car" if car else "scenery"} sprites not displayed, {where} ({f[9]})'] += 1
+            if not car:
+                cut.add(int(f[1]))
+                errors.append((int(f[8]), line.strip()))
         elif f[0] == 'X':
             counts['projection overflow'] += 1
             counts['projection overflow, drawn in the native 256'] += -32 < int(f[7]) < 256
@@ -147,6 +179,7 @@ def report(path, listed=0):
             kinds[f[7]] += 1
             pictures[f[1]].add(int(f[2]))
             errors.append((size, line.strip()))
+    counts['pictures with scenery not displayed'] = len(cut)
     result = dict(counts=dict(counts), layers={LAYERS[k]: dict(v) for k, v in totals.items()},
                   visible_errors={LAYERS[k]: dict(sprites=visible[k], pictures=len(pictures[k]),
                                                   worst_px=visible[k + ' max px']) for k in LAYERS},
@@ -168,7 +201,7 @@ def main():
     a.add_argument('--nitro', type=int, nargs='*', default=[500, 1200, 1900])
     a.add_argument('--port', type=int, default=4760)
     b = sub.add_parser('run')
-    b.add_argument('--route', type=Path, required=True)
+    b.add_argument('--route', type=Path, required=True, help='a recorded directory, or an input script')
     b.add_argument('--widescreen', default='16:9')
     b.add_argument('--scale', type=int, default=1, choices=range(1, 5))
     b.add_argument('--race60', type=int, default=1, choices=(0, 1))

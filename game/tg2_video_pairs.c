@@ -6,7 +6,10 @@
  * O  every object of that picture at its real position
  * X  an object recorded away from its X in full precision
  * P  a synthesized picture: sprites checked, by layer
- * G  a margin sprite moved into the native picture without a table entry
+ * H  a sprite with pixels in the native picture that the display does not
+ *    reach, on lines that both real pictures show (one that has it beside the
+ *    native 256 pixels counts as showing it): lines lost, and what ended the
+ *    walk of the sprite table there
  * D  an object of a synthesized picture where it was drawn (TG2_PAIR_DRAWN=1)
  * E  a sprite drawn outside the span between its object's two real positions */
 #include "tg2_video_internal.h"
@@ -161,12 +164,6 @@ void tg2v_pairs_pieces(const Scene *mixed, int nearer_b) {
             fprintf(pair_log(), "D,%llu,%02X,%u,%d,%d,%d\n", (unsigned long long)tg2v_present_frame,
                     part->kind, part->place, part->nth, part->x + m->x - p->x, part->y + m->y - p->y);
         }
-        int w = (((p->size >> 2) & 3) + 1) * 8;
-        int listed = 0;
-        for (int k = 0; k < 64; ++k) listed |= mixed->sat_piece[k] == (int)i;
-        if (!listed && ((p->x >= 256 && m->x < 256) || (p->x + w <= 0 && m->x + w > 0)))
-            fprintf(pair_log(), "G,%llu,%02X,%d,%d,%d,%d\n", (unsigned long long)tg2v_present_frame, p->kind,
-                    p->x, m->x, m->y, p->x >= 256 ? 256 - m->x : m->x + w);
     }
     for (unsigned i = 0; i < near->actors.count; ++i) {
         const Tg2Actor *a = &near->actors.actors[i], *m = &mixed->actors.actors[i];
@@ -174,8 +171,95 @@ void tg2v_pairs_pieces(const Scene *mixed, int nearer_b) {
             check(ACTOR_LAYER, near, far, near->actor_part[i], a->gx, a->gy, m->gx, m->gy, 0);
     }
 }
+/* The entries the VDP shows on a line, by its own rules (genesis_vdp.c): 64
+ * entries, 16 sprites and 256 pixels a line unless unlimited, and a mask at
+ * x = 0. */
+enum { WHOLE_TABLE, LINE_LIMIT, MASK };
+static uint64_t reached(const GVDP *v, int line, int limited, int *end) {
+    uint64_t links = 0;
+    int on_line = 0, budget = 256;
+    *end = WHOLE_TABLE;
+    for (Tg2Sat s = {0, 64}; s.left && s.link < 64; tg2_sat_advance(v, &s)) {
+        unsigned e = tg2_sat_entry(v, s.link), size = v->vram[(e + 2) & 65535];
+        int y = (int)(tg2_word(v->vram, e) & 1023) - 128;
+        if (line < y || line >= y + (int)((size & 3) + 1) * 8) continue;
+        if (++on_line > 16 && limited) { *end = LINE_LIMIT; break; }
+        if (!(tg2_word(v->vram, e + 6) & 1023) && on_line > 1) { *end = MASK; break; }
+        links |= (uint64_t)1 << s.link;
+        budget -= (int)(((size >> 2) & 3) + 1) * 8;
+        if (budget <= 0 && limited) { *end = LINE_LIMIT; break; }
+    }
+    return links;
+}
+static int shows(const GVDP *v, uint64_t links, const Piece *p) {
+    for (int link = 0; link < 64; ++link) {
+        unsigned e = tg2_sat_entry(v, link);
+        if (links >> link & 1 && (int)(tg2_word(v->vram, e + 6) & 1023) - 128 == p->x &&
+            (int)(tg2_word(v->vram, e) & 1023) - 128 == p->y && tg2_word(v->vram, e + 4) == p->attr &&
+            (v->vram[(e + 2) & 65535] & 15u) == p->size) return 1;
+    }
+    return 0;
+}
+/* Two objects can put the same sprite at the same place: go by the entry. */
+static int listed(const Scene *s, uint64_t links, const Piece *p) {
+    for (int k = 0; k < 64; ++k)
+        if (links >> k & 1 && s->sat_piece[k] == (int)(p - s->pieces)) return 1;
+    return 0;
+}
+/* The same sprite of the same part in the other real picture. The next size of
+ * an object can use the same tiles. */
+static const Piece *same_piece(const Scene *near, const Scene *far, const Piece *p) {
+    const ScenePart *own = &near->parts[p->part];
+    for (unsigned j = 0; j < far->count; ++j) {
+        const Piece *q = &far->pieces[j];
+        if (q->part < 0 || q->attr != p->attr || q->size != p->size) continue;
+        const ScenePart *part = &far->parts[q->part];
+        if (tg2v_same_object(part, own) && part->record == own->record && part->nth == own->nth &&
+            q->x - part->x == p->x - own->x && q->y - part->y == p->y - own->y) return q;
+    }
+    return NULL;
+}
+/* Rows 8..207 are the race picture. A vector is painted whole at N x. */
+static void check_display(const GVDP *row, int line, const Picture *near_picture, const Picture *far_picture, const Scene *mixed) {
+    static uint64_t real[2][PRESENT_ROWS];
+    static struct { unsigned char lines, end, beside; } lost[MAX_PIECES];
+    const Scene *near = &near_picture->scene;
+    const GVDP *top[2] = {&near_picture->row[0], &far_picture->row[0]};
+    int end;
+    if (line == 8) {
+        /* Every row of a picture has the same sprite table (R). */
+        for (int k = 0; k < 2; ++k)
+            for (int y = 0; y < PRESENT_ROWS; ++y) real[k][y] = reached(top[k], y, 1, &end);
+        memset(lost, 0, sizeof lost);
+    }
+    if (line < 8 || line > 207) return;
+    uint64_t links = reached(row, line, !gvdp_unlimited_sprites(), &end);
+    for (unsigned i = 0; i < near->count; ++i) {
+        const Piece *p = &near->pieces[i], *m = &mixed->pieces[i];
+        int h = (int)((p->size & 3) + 1) * 8, dy = line - m->y, y = p->y + dy;
+        if (dy >= 0 && dy < h && y >= 0 && y < PRESENT_ROWS && !tg2_actors_promoted(p->actor) &&
+            tg2v_row_in_native(row, m, m->x, dy) && !shows(row, links, m)) {
+            int beside = !tg2v_row_in_native(row, p, p->x, dy), expected = beside;
+            /* Cars pair sprites and pieces on their own: only the edge. */
+            if (p->part >= 0 && (beside || listed(near, real[0][y], p))) {
+                const Piece *q = same_piece(near, &far_picture->scene, p);
+                expected = q ? !tg2v_row_in_native(row, q, q->x, dy) || (q->y + dy >= 0 && q->y + dy < PRESENT_ROWS &&
+                                                            listed(&far_picture->scene, real[1][q->y + dy], q)) : beside;
+            }
+            if (expected) { ++lost[i].lines; lost[i].end = (unsigned char)end; lost[i].beside |= beside; }
+        }
+        if (line == 207 && lost[i].lines)
+            fprintf(pair_log(), "H,%llu,%02X,%d,%d,%d,%d,%d,%d,%s\n", (unsigned long long)tg2v_present_frame,
+                    p->part >= 0 ? p->kind : 0, p->part >= 0 ? (int)near->parts[p->part].place : -1, p->x, m->x, m->y,
+                    lost[i].beside, lost[i].lines,
+                    lost[i].end == MASK ? "mask" : lost[i].end == LINE_LIMIT ? "line limit" : "table");
+    }
+}
 void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b) {
-    if (line != 100 || !synthesized()) return;
+    if (!synthesized()) return;
+    check_display(row, line, nearer_b ? tg2v_to_picture : tg2v_from_picture,
+                  nearer_b ? tg2v_from_picture : tg2v_to_picture, tg2v_mixed_scene());
+    if (line != 100) return;
     const Scene *near = nearer_b ? &tg2v_to_picture->scene : &tg2v_from_picture->scene;
     const Scene *far = nearer_b ? &tg2v_from_picture->scene : &tg2v_to_picture->scene;
     for (Tg2Sat s = {0, 64}; s.left && s.link < 64; tg2_sat_advance(row, &s)) {

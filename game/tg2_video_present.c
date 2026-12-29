@@ -37,6 +37,9 @@ static int picture_due, capture_picture;
 Picture *tg2v_from_picture, *tg2v_to_picture;
 unsigned tg2v_phase_num, tg2v_phase_den;
 static Scene mixed_scene;
+#ifdef GEN_ENABLE_TRACE
+const Scene *tg2v_mixed_scene(void) { return &mixed_scene; }
+#endif
 /* Optional read-only qualification stream. Each row owns three complete
  * plane-B index strips: the two real endpoints and the actual presented row,
  * plus (TG2ROAD2) the nearer endpoint's row at the presented atlas row with
@@ -206,6 +209,12 @@ static unsigned entering_count;
 static int beside_native(const Piece *p) {
     int width = (int)(((p->size >> 2) & 3) + 1) * 8;
     return p->x >= 256 || p->x + width <= 0;
+}
+int tg2v_row_in_native(const GVDP *v, const Piece *p, int x, int y) {
+    int w = (int)(((p->size >> 2) & 3) + 1) * 8, h = (int)((p->size & 3) + 1) * 8;
+    for (int i = x < 0 ? -x : 0; i < w && x + i < 256; ++i)
+        if (tg2_sprite_texel(v, p->attr, i, y, w, h)) return 1;
+    return 0;
 }
 static void enter_sprites(const Scene *a) {
     int entries = (int)a->sat_size / 8;
