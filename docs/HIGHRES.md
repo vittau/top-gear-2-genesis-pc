@@ -240,7 +240,7 @@ Rules for interpolation, derived from the measurements:
 
 `docs/FRAMERATE.md` describes the working 60 fps reconstruction:
 
-- per-row endpoint snapshots (full `GVDP`), bracketed three V-ints back;
+- per-row endpoint snapshots (full `GVDP`), bracketed five V-ints back;
 - per output row: all discrete state from the **nearest** endpoint (atlas row,
   VRAM, CRAM, plane-A HUD state, sprite attributes);
 - only plane-B horizontal translation and matched sprite coordinates are

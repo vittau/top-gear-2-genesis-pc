@@ -422,8 +422,8 @@ static void mix_pieces(const Scene *a, const Scene *b) {
 /* The game shows a picture by swapping its two raster lists. Watch every
  * frame, also those a late runner will not show: after two swaps the pointer
  * is back where it was, and a picture that is copied late keeps its own time.
- * One whose build was not seen (after a state load) has none, and is no end of
- * a pair: the ordinary image stays until two are known. */
+ * One whose build was not seen (after a state load) has none and is left out:
+ * the ordinary image stays until the first known one is old enough. */
 static void watch_picture(void) {
     unsigned key = tg2_mem32(0xFF231E);
     if (key == picture_key) return;
