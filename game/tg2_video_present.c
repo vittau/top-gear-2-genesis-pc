@@ -2,8 +2,9 @@
 #include "tg2_video_internal.h"
 
 /* Completed pictures are immutable host snapshots. The guest still executes
- * every instruction, IRQ and DMA with the stock budget. Three V-ints of fixed
- * delay cover the measured 2/3-V-int picture cadence without extrapolation.
+ * every instruction, IRQ and DMA with the stock budget. A picture stands for the
+ * V-int at which the game copied its positions, and a fixed delay covers the
+ * measured 2/3-V-int build time without extrapolation.
  * Full per-row VDP copies also preserve mid-frame raster and palette changes.
  * They are never passed to the bus, scheduler or serialized machine state. */
 
@@ -32,10 +33,12 @@ static RoadGeometry road_geometry(const GVDP *v, int line) {
 
 static Picture *tg2v_pictures;
 static unsigned picture_index, picture_key;
-static uint64_t picture_shown;   /* when the game showed its newest picture */
+static PictureTime picture_time; /* of the picture the game shows */
 static int picture_due, capture_picture;
 Picture *tg2v_from_picture, *tg2v_to_picture;
 unsigned tg2v_phase_num, tg2v_phase_den;
+/* The skyline of this frame, between its own two pictures. */
+static struct { const Picture *from, *to; unsigned num, den, scroll; } sky;
 static Scene mixed_scene;
 #ifdef GEN_ENABLE_TRACE
 const Scene *tg2v_mixed_scene(void) { return &mixed_scene; }
@@ -61,8 +64,8 @@ static void audit_begin(void) {
     road_audit = fopen(path, "wb");
     if (!road_audit) { perror(path); exit(1); }
     fwrite("TG2ROAD2", 1, 8, road_audit);
-    unsigned header[] = {(unsigned)tg2v_present_frame, (unsigned)tg2v_from_picture->frame,
-        (unsigned)tg2v_to_picture->frame, tg2v_phase_num, tg2v_phase_den, (unsigned)-384,
+    unsigned header[] = {(unsigned)tg2v_present_frame, (unsigned)tg2v_from_picture->time.sampled,
+        (unsigned)tg2v_to_picture->time.sampled, tg2v_phase_num, tg2v_phase_den, (unsigned)-384,
         1024, 140, 73};
     for (unsigned i = 0; i < sizeof header / sizeof *header; ++i) audit_u32(header[i]);
 }
@@ -97,6 +100,7 @@ void tg2v_presentation_clear(void) {
         for (int i = 0; i < PRESENT_HISTORY; ++i) tg2v_pictures[i].valid = 0;
     picture_due = capture_picture = 0;
     tg2v_from_picture = tg2v_to_picture = NULL;
+    sky.from = sky.to = NULL;
     picture_key = 0;
 }
 void tg2_video_frame(uint64_t frame, int on) {
@@ -417,16 +421,35 @@ static void mix_pieces(const Scene *a, const Scene *b) {
 }
 /* The game shows a picture by swapping its two raster lists. Watch every
  * frame, also those a late runner will not show: after two swaps the pointer
- * is back where it was, and a picture that is copied late keeps its own time. */
+ * is back where it was, and a picture that is copied late keeps its own time.
+ * One whose build was not seen (after a state load) has none, and is no end of
+ * a pair: the ordinary image stays until two are known. */
 static void watch_picture(void) {
     unsigned key = tg2_mem32(0xFF231E);
     if (key == picture_key) return;
     picture_key = key;
-    picture_shown = tg2v_present_frame;
-    picture_due = 1;
+    picture_time = *tg2v_newest_time();
+    picture_due = picture_time.sampled != 0;
+}
+static int bracket(uint64_t target, int sky_time, Picture **from, Picture **to, unsigned *num, unsigned *den) {
+    uint64_t low = 0, high = 0;
+    *from = *to = NULL;
+    for (int i = 0; i < PRESENT_HISTORY; ++i) {
+        Picture *p = &tg2v_pictures[i];
+        uint64_t at = sky_time ? p->time.sky_sampled : p->time.sampled;
+        if (!p->valid || !at) continue;
+        if (at <= target && at > low) { *from = p; low = at; }
+        if (at >= target && (!*to || at < high)) { *to = p; high = at; }
+    }
+    if (!*from) return 0;
+    if (!*to) *to = *from;      /* a long build: hold the newest picture */
+    *den = *to == *from ? 1 : (unsigned)(high - low);
+    *num = *to == *from ? 0 : (unsigned)(target - low);
+    return 1;
 }
 static void presentation_begin(const GVDP *v) {
     tg2v_from_picture = tg2v_to_picture = NULL;
+    sky.from = sky.to = NULL;
     capture_picture = 0;
     if (!tg2v_pictures) tg2v_pictures = calloc(PRESENT_HISTORY, sizeof *tg2v_pictures);
     if (!tg2v_pictures) return;
@@ -435,7 +458,7 @@ static void presentation_begin(const GVDP *v) {
         picture_index = (picture_index + 1) % PRESENT_HISTORY;
         Picture *p = &tg2v_pictures[picture_index];
         p->valid = 1;
-        p->frame = picture_shown;
+        p->time = picture_time;
         tg2v_select_scene(v);
         if (tg2v_shown) p->scene = *tg2v_shown;
         else memset(&p->scene, 0, sizeof p->scene);
@@ -447,21 +470,15 @@ static void presentation_begin(const GVDP *v) {
         tg2v_pairs_capture(v, p, tg2v_scene_history());
 #endif
     }
-    if (tg2v_present_frame < PRESENT_DELAY) return;
-    uint64_t target = tg2v_present_frame - PRESENT_DELAY;
-    for (int i = 0; i < PRESENT_HISTORY; ++i) {
-        Picture *p = &tg2v_pictures[i];
-        if (!p->valid) continue;
-        if (p->frame <= target && (!tg2v_from_picture || p->frame > tg2v_from_picture->frame))
-            tg2v_from_picture = p;
-        if (p->frame >= target && (!tg2v_to_picture || p->frame < tg2v_to_picture->frame))
-            tg2v_to_picture = p;
+    if (tg2v_present_frame < SKY_DELAY) return;
+    if (!bracket(tg2v_present_frame - PRESENT_DELAY, 0, &tg2v_from_picture, &tg2v_to_picture, &tg2v_phase_num, &tg2v_phase_den))
+        return;                 /* warm-up: original image until bracketed */
+    Picture *from, *to;
+    if (bracket(tg2v_present_frame - SKY_DELAY, 1, &from, &to, &sky.num, &sky.den)) {
+        sky.from = from; sky.to = to;
+        int delta = (int)((to->time.sky - from->time.sky + 256) & 511) - 256;
+        sky.scroll = (from->time.sky + (unsigned)(int)lround((double)delta * sky.num / sky.den)) & 511;
     }
-    if (!tg2v_from_picture) return; /* warm-up: original image until bracketed */
-    if (!tg2v_to_picture) tg2v_to_picture = tg2v_from_picture;
-    tg2v_phase_den = (unsigned)(tg2v_to_picture->frame - tg2v_from_picture->frame);
-    tg2v_phase_num = (unsigned)(target - tg2v_from_picture->frame);
-    if (!tg2v_phase_den) { tg2v_phase_den = 1; tg2v_phase_num = 0; }
     mix_reverse = tg2v_phase_num * 2 >= tg2v_phase_den;
     /* Line 0 of a picture that is being copied is still to come. */
     const Picture *ends[2] = {mix_reverse ? tg2v_to_picture : tg2v_from_picture,
@@ -576,9 +593,11 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
      * such a row can move the transparent half onto the native edge and leave
      * a one-line black gap (visible only on synthesized pictures). Keep the
      * row's own discrete scroll instead, exactly like its atlas Y, VRAM and
-     * palette. Panorama rows 448..511 remain horizontally interpolated. */
+     * palette. The skyline (rows 449..511) has a scroll and a time of its own. */
     unsigned source_py = (line + source->vsram[1]) & 511;
-    if (!(ga.valid && gb.valid) && !(ga.valid != gb.valid) &&
+    if (source_py > 448 && sky.from)
+        hs = sky.scroll;
+    else if (!(ga.valid && gb.valid) && !(ga.valid != gb.valid) &&
         source_py >= 432 && source_py < 448)
         hs = tg2v_hscroll(source, line, 1);
     else if (ga.valid && gb.valid) {
@@ -603,7 +622,10 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
         hs = tg2v_hscroll(source, line, 1); /* horizon/segment boundary: snap row */
     }
 #ifdef GEN_ENABLE_TRACE
-    if (source_py > 448) tg2v_pairs_sky(line, tg2v_hscroll(a, line, 1), tg2v_hscroll(b, line, 1), hs);
+    if (source_py > 448) {
+        if (sky.from) tg2v_pairs_sky(line, sky.from, sky.to, sky.num, sky.den, tg2v_hscroll(source, line, 1), hs);
+        else tg2v_pairs_sky(line, tg2v_from_picture, tg2v_to_picture, tg2v_phase_num, tg2v_phase_den, tg2v_hscroll(source, line, 1), hs);
+    }
 #endif
     unsigned scroll_slot = tg2v_hscroll_slot(row_vdp, line, 1);
     unsigned scroll_saved = tg2_word(row_vdp->vram, scroll_slot);

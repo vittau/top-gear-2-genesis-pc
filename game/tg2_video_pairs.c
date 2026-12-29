@@ -78,11 +78,11 @@ void tg2v_pairs_capture(const GVDP *v, const Picture *p, const Scene *history) {
     }
     memcpy(vram, v->vram, sizeof vram);
     vram_valid = 1;
-    fprintf(f, "C,%llu,%u,%u,%u,%u,%u,%u\n", (unsigned long long)p->frame, s->serial, newest, same,
+    fprintf(f, "C,%llu,%u,%u,%u,%u,%u,%u\n", (unsigned long long)p->time.sampled, s->serial, newest, same,
             s->count, s->part_count, changed);
     for (unsigned i = 0; i < s->part_count; ++i)
         if (s->parts[i].first == (int)i)
-            fprintf(f, "O,%llu,%02X,%u,%d,%d\n", (unsigned long long)p->frame, s->parts[i].kind,
+            fprintf(f, "O,%llu,%02X,%u,%d,%d\n", (unsigned long long)p->time.sampled, s->parts[i].kind,
                     s->parts[i].place, s->parts[i].x, s->parts[i].y);
 }
 /* The rows of one picture must share its sprite table and scenery tiles. */
@@ -105,7 +105,7 @@ void tg2v_pairs_row(const Picture *p, int line) {
         }
     }
     if (sat_rows || tile_rows)
-        fprintf(f, "R,%llu,%d,%d\n", (unsigned long long)p->frame, sat_rows, tile_rows);
+        fprintf(f, "R,%llu,%d,%d\n", (unsigned long long)p->time.sampled, sat_rows, tile_rows);
 }
 
 /* The same part of the same object, or its anchor when that part is gone or
@@ -148,7 +148,7 @@ static void check(int layer, const Scene *near, const Scene *far, int part, int 
         drawn_x > -72 && drawn_x < 328;
     fprintf(f, "E,%c,%llu,%llu,%llu,%u,%u,%02X,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
             " SMA"[layer], (unsigned long long)tg2v_present_frame,
-            (unsigned long long)tg2v_from_picture->frame, (unsigned long long)tg2v_to_picture->frame,
+            (unsigned long long)tg2v_from_picture->time.sampled, (unsigned long long)tg2v_to_picture->time.sampled,
             tg2v_phase_num, tg2v_phase_den, own->kind, own->place, own->nth, other != NULL, x, y, drawn_x, drawn_y, far_x, far_y,
             off_x, off_y, seen && drawn_y > -32 && drawn_y < 208);
 }
@@ -279,7 +279,7 @@ void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b) {
     }
     FILE *f = pair_log();
     fprintf(f, "P,%llu,%llu,%llu,%u,%u", (unsigned long long)tg2v_present_frame,
-            (unsigned long long)tg2v_from_picture->frame, (unsigned long long)tg2v_to_picture->frame,
+            (unsigned long long)tg2v_from_picture->time.sampled, (unsigned long long)tg2v_to_picture->time.sampled,
             tg2v_phase_num, tg2v_phase_den);
     for (int i = SPRITE_LAYER; i < 4; ++i)
         fprintf(f, ",%u,%u,%u,%u", layer_total[i].checked, layer_total[i].off,
@@ -301,7 +301,7 @@ void tg2v_pairs_vint(void) {
 void tg2v_pairs_built(const Scene *s) {
     FILE *f = pair_log();
     if (!f) return;
-    fprintf(f, "S,%u,%llu,%llu,%u,%d", s->serial, (unsigned long long)s->sampled, (unsigned long long)tg2v_present_frame,
+    fprintf(f, "S,%u,%llu,%llu,%u,%d", s->serial, (unsigned long long)s->time.sampled, (unsigned long long)tg2v_present_frame,
             tg2_mem32(0xFF1946), (int16_t)tg2_word(g_ram, 0x1950));
     put_cars(f, 0x0478, 8);
 }
@@ -311,12 +311,14 @@ void tg2v_pairs_time(void) {
     fprintf(f, "T,%llu,%u,%u,%u,%u\n", (unsigned long long)tg2v_present_frame, tg2v_from_picture->scene.serial,
             tg2v_to_picture->scene.serial, tg2v_phase_num, tg2v_phase_den);
 }
-void tg2v_pairs_sky(int line, unsigned from, unsigned to, unsigned drawn) {
+/* `row` is the scroll of this row in the nearer picture itself. */
+void tg2v_pairs_sky(int line, const Picture *from, const Picture *to, unsigned num, unsigned den, unsigned row, unsigned drawn) {
     static uint64_t done;
     FILE *f = pair_log();
     if (!f || done == tg2v_present_frame) return;
     done = tg2v_present_frame;
-    fprintf(f, "K,%llu,%d,%u,%u,%u,%u,%u,%u,%u\n", (unsigned long long)tg2v_present_frame, line, tg2v_from_picture->scene.serial,
-            tg2v_to_picture->scene.serial, tg2v_phase_num, tg2v_phase_den, from & 511, to & 511, drawn & 511);
+    const Picture *near = tg2v_phase_num * 2 >= tg2v_phase_den ? tg2v_to_picture : tg2v_from_picture;
+    fprintf(f, "K,%llu,%d,%u,%u,%u,%u,%u,%u,%u,%u\n", (unsigned long long)tg2v_present_frame, line, from->scene.serial,
+            to->scene.serial, num, den, from->time.sky, to->time.sky, drawn & 511, near->time.sky != (row & 511));
 }
 #endif
