@@ -81,11 +81,20 @@ up to 46 px away, and up to 56% when many frames were late. Cars, HUD sprites, m
 and still pair by tile, size and nearest position within 96 px; they no longer
 take a roadside object's sprite as partner.
 
-Three rules keep an object whole between its two positions:
+Four rules keep an object whole between its two positions:
 
-- The game leaves sprites that lie beside the native 256 pixels out of its
-  table. One that moves into them gets a free table entry in the private copy,
-  behind the nearer objects (`enter_sprites()`).
+- The game leaves sprites beside the native 256 pixels out of its table. One
+  that moves into them gets a free table entry in the private copy, behind the
+  nearer objects (`enter_sprites()`). Its own cull decides which are out
+  (`Piece.beside`), not their position: `$B5FA..$B604` drops an object by the
+  half width in its mapping header, but its cells can reach further (the
+  bush `$85` by 8 pixels), so an object that still touches the edge may have
+  no entry.
+- The rows of a sprite that the VDP displays come from the nearer real picture
+  (`note_shown_rows()`, `show_rows()`). The VDP stops a line after 16 sprites or
+  256 pixels, or at a sprite at x = 0, which the game uses to hide what stands
+  behind a crest. Applied again to the positions in between, these limits took
+  lines off small objects near the horizon for one picture.
 - Whether an object may become an N× vector is decided on the nearer *real*
   picture, not on the moved sprites.
 - Its clip line moves with it.
@@ -97,8 +106,14 @@ is back at its old value, and the picture used to be lost (pairs up to 29
 V-ints apart); one copied late now keeps the time at which the game showed it.
 
 `tools/tg2_pair_check.py` checks all this on recorded drives, against both real
-positions of every object (`TG2_PAIR_LOG`). `TG2_OVERDUE=7:2` in a trace build
-makes two of every seven frames late.
+positions of every object (`TG2_PAIR_LOG`), and walks the sprite table of each
+line by the VDP's rules to see that every sprite is displayed. `--route` also
+takes a whole input script, such as the regression route. `TG2_OVERDUE=7:2` in
+a trace build makes two of every seven frames late.
+
+Cars that already have a table entry can still miss a line or two at the
+native edge for one picture: their sprites and margin pieces are paired
+separately.
 
 ## Road topology: continuous geometry versus discrete atlas state
 
