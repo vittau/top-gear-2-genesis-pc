@@ -39,6 +39,11 @@ int tg2_highres_scale(void);
  * drop every picture and art cache (tg2_video_reset). */
 int tg2_highres_latch_scale(void);
 
+/* The runner is late and will not show this picture. A trace build can also
+ * mark frames late by itself: TG2_OVERDUE=period:count makes the first `count`
+ * of every `period` frames late, so slow hosts can be tested repeatably. */
+int tg2_frame_overdue(void);
+
 /* The existing live Linear Filter option, paid for only in N x races. */
 int tg2_highres_linear_filter(void);
 /* Copy the completed 1x row and its explicit native-art ownership after HUD

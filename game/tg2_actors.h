@@ -29,7 +29,7 @@ typedef struct Tg2Actor {
     double x, y;                 /* sub-pixel anchor, screen coordinates      */
     double continuous;         /* projection / fixed model-0 reference      */
     double projection, depth;   /* unrounded scale and depth + fraction      */
-    short lateral;              /* projection input, for temporal matching   */
+    short lateral;              /* projection input                         */
     unsigned short object;      /* car number or moving-scenery slot         */
     unsigned identity;          /* scenery world depth (16.16), or car slot  */
     unsigned record;
@@ -42,7 +42,6 @@ typedef struct Tg2Actor {
     unsigned short shaft_first, shaft_count, shaft_guest_first, shaft_guest_count;
     unsigned char kind, guest_model, model, level, path, high, fallback, car;
     unsigned char compound;
-    unsigned char mixed;        /* in a synthesized 60 fps picture          */
     unsigned char player;       /* the player's own car: vector or native    */
     /* Compound poles: the scale for their height (see pole_art). */
     double height_scale;
@@ -65,8 +64,9 @@ int tg2_actors_logging(void);
 void tg2_actors_latch(uint32_t pc);
 void tg2_actors_begin(Tg2ActorSet *set);
 /* Returns the new actor's index, or -1 when the object stays native. `set`
- * may be NULL (evidence log only). */
-int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index);
+ * may be NULL (evidence log only). `wrap` corrects a projected X that left
+ * the game's 16 bits (tg2_video_scene.c). */
+int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index, int wrap);
 void tg2_actors_log_header(void);
 void tg2_actors_frame(uint64_t frame);
 void tg2_actors_reset(void);

@@ -60,6 +60,7 @@ set(TG2_GAME_SOURCES
     game/tg2_video_raster.c
     game/tg2_video_present.c
     game/tg2_video_debug.c
+    game/tg2_video_pairs.c
     game/tg2_highres.c
     game/tg2_road_fit.c
     game/tg2_road_phase.c

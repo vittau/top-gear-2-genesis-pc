@@ -317,24 +317,10 @@ static int model_has(const Tg2ActorSet *set, unsigned first, unsigned count, int
     }
     return 0;
 }
-/* A piece of a model, wherever it is. */
-static int model_piece(const Tg2ActorSet *set, unsigned first, unsigned count, unsigned attr, unsigned size) {
-    for (unsigned k = 0; k < count; ++k)
-        if (attr == set->pieces[first + k].attr && size == set->pieces[first + k].size) return 1;
-    return 0;
-}
 int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
                               int x, int y, unsigned attr, unsigned size) {
     if (!a->compound)
         return model_has(set, a->guest_first, a->guest_count, a->gx, a->gy, x, y, attr, size);
-    if (a->mixed)
-        /* A synthesized picture interpolates every native piece on its own,
-         * pairing it with the nearest like piece of the next picture: when
-         * the shaft loses a segment, the spare one may pair with another
-         * pole's and land off the column. The piece was emitted for this
-         * pole, which is painted whole: only its art must be the pole's. */
-        return model_piece(set, a->shaft_guest_first, a->shaft_guest_count, attr, size) ||
-               model_piece(set, a->guest_first, a->guest_count, attr, size);
     int segment = (int16_t)tg2_mem16(0x10AA4 + 2u * a->level);
     int d = a->gy, top = a->gy - ((a->scale >> 4) + 2) - 1;
     if (!segment)
@@ -352,7 +338,7 @@ int tg2_actors_piece_expected(const Tg2ActorSet *set, const Tg2Actor *a,
 /* Pieces the guest drew that stay native, by kind, since start. */
 static unsigned left_native[256];
 unsigned tg2_actors_left_native(unsigned kind) { return left_native[kind & 255]; }
-int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
+int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index, int wrap) {
     evidence_hook(0xB584);
     unsigned record = g_cpu.A[1] & 0xFFFFFF, kind = tg2_ram16(0x187C) & 255;
     unsigned marker = tg2_ram16(0x1878);
@@ -414,7 +400,7 @@ int tg2_actors_object(Tg2ActorSet *set, unsigned piece_index) {
             tg2_mem16(scales + 2*r) + (tg2_mem16(scales + 2*r + 2) - (double)tg2_mem16(scales + 2*r)) *
             (near - r) : a.scale;
     }
-    a.gx = (int16_t)g_cpu.D[1] + 128;
+    a.gx = (short)((int16_t)g_cpu.D[1] + 128 + wrap);
     a.gy = (int16_t)g_cpu.D[2] + (int16_t)tg2_ram16(0x2452) - 128;
     a.x = a.gx + (pending.d1 >> 16) / 65536.0;
     double y = (int16_t)pending.d2 + (path == 1 ? (pending.d2 >> 16) / 65536.0 : 0);

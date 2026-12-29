@@ -1887,13 +1887,14 @@ opaque extent never enter this formula. This deliberately allows a near
 object to grow beyond model 0's authored size, rather than clamping at 1.
 
 60-fps synthesis interpolates the scale along with the bottom-centre anchor.
-Scenery matching uses record, lateral and a stable world depth, reconstructed
-as active camera `$FF17F4` ×16 plus the input fractional depth. Runtime
+Scenery is matched by its place on the track, the stable world depth
+(active camera `$FF17F4` ×16 plus the input depth; see
+[FRAMERATE.md](FRAMERATE.md#pairing-objects-between-two-pictures)). Runtime
 verification of `$B04C..$B058` matters here: using the other player's camera
 would not give stable identities. This prevents two identical tyres at
 different depths from inheriting one another's scale. Cars retain their
 guest object word and nearest-anchor match within a record. Native SAT
-ownership, guest culling, clip line, depth order and priority masks are retained.
+ownership, guest culling, depth order and priority masks are retained.
 
 ### Motion evidence and tolerance
 

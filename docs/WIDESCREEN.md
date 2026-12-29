@@ -98,6 +98,14 @@ projection, D5 attributes, D6 width, the mapping header at A0 and the 8-byte
 piece list at A1, applying the same vertical occlusion rules as
 `$00B6F0..$00B7BE`. The native cull still runs unchanged for the guest's SAT.
 
+For far objects (depth row 64 and up) the game computes X in 16 bits
+(`$00B496..$00B4D4`). In a tight bend the road centre saturates and the distance
+from it overflows, so an object that belongs 80 pixels left of the picture is
+placed 40 right of it. Stock never shows that, since both are outside its 256
+pixels, but a wide margin did: small objects popped up on the wrong side of the
+horizon. `projection_wrap()` repeats the sum in full and the recorded pieces,
+objects and cars use that X. The guest's own X and SAT are untouched.
+
 The pieces are drawn only in the added columns, with live VRAM patterns and
 CRAM palette, in the native reverse allocation order, and with plane-B
 priority resolved exactly as the native compositor does (sprite high priority

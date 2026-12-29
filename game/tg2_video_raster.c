@@ -167,7 +167,7 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
     const GVDPRasterRow *original=tg2v_filter_layers;
     /* An overdue picture is never shown: keep it whole but native, and leave
      * its N x work out so the late tick is repaid (tg2_highres_build). */
-    int late = genesis_frame_overdue();
+    int late = tg2_frame_overdue();
     int layers = !late && tg2v_filter_layers && tg2v_filter_layers->width >= (unsigned)nw;
     if (!line && late) { if (!tg2v_synthesizing) tg2v_select_scene(v); }
     else if (!line) {

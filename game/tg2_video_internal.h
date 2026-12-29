@@ -23,14 +23,36 @@
 
 enum { CROP_TOP = 8, CROP_BOTTOM = 16, CROP_BANDS = CROP_TOP + CROP_BOTTOM };
 enum { MAX_PIECES = 2048, HISTORY = 4 };
+/* One mapper call ($B584) for an entry of the track's object list. The game
+ * keeps one entry for every four depth rows, so `place` (the entry's distance
+ * along the track, in entries) names the object in every picture. `record` and
+ * `nth` tell a compound object's parts apart: a pole's shaft segments from the
+ * ground up, and its head. An object's first part stands at its anchor. */
+enum { MAX_PARTS = 512 };          /* 32 entries are in sight at most      */
+typedef struct {
+    unsigned place, record;
+    short x, y, first, nth;     /* anchor; the object's first part          */
+    short lateral;              /* where it stands across the road          */
+    unsigned char kind, model;  /* model: its distance level                */
+} ScenePart;
+/* The object is in the same place in both pictures. The few that walk ($81,
+ * $86) keep their lateral position in a signed byte, times 32: when it wraps,
+ * they start again from the other side of the road. */
+static inline int tg2v_same_object(const ScenePart *a, const ScenePart *b) {
+    return a->place == b->place && abs(a->lateral - b->lateral) < 4096;
+}
 typedef struct {
     int x, y;
     unsigned attr, size;
     int actor;
-    unsigned char kind;
+    short part;                 /* scenery part, or -1: a car               */
+    unsigned char kind, beside; /* beside: the game's horizontal cull took it */
 } Piece;
 typedef struct {
     Piece pieces[MAX_PIECES];
+    ScenePart parts[MAX_PARTS];
+    short actor_part[TG2_MAX_ACTORS];
+    unsigned part_count;
     Tg2ActorSet actors;
     short sat_piece[64];
     unsigned count, serial, sat_size;
@@ -90,6 +112,7 @@ extern const GVDPRasterRow *tg2v_filter_layers;
 int tg2v_foreground_at(const GVDPRasterRow *r, int x);
 extern unsigned tg2v_wide_lines, tg2v_native_lines, tg2v_frame_margin_pixels;
 extern Picture *tg2v_from_picture, *tg2v_to_picture;
+const Scene *tg2v_nearer_scene(void);
 extern int tg2v_hide_overscan;
 extern int tg2v_highres_wanted;
 extern unsigned tg2v_hud_plane_pixels, tg2v_hud_marker_pixels, tg2v_hud_sprite_pixels;
@@ -123,6 +146,19 @@ extern Tg2VideoScrollRow tg2v_rows[240];
 void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                      uint32_t *out, int w);
 void tg2v_select_scene(const GVDP *v);
+/* Whether row `y` of a sprite put at `x` has a pixel in the native 256. */
+int tg2v_row_in_native(const GVDP *v, const Piece *p, int x, int y);
+/* Qualification only (tg2_video_pairs.c, TG2_PAIR_LOG=path): where every
+ * drawn sprite of a synthesized picture came from, against its own object. */
+#ifdef GEN_ENABLE_TRACE
+const Scene *tg2v_scene_history(void);
+void tg2v_pairs_projection(uint32_t pc, int wrap);
+void tg2v_pairs_capture(const GVDP *v, const Picture *p, const Scene *scenes);
+void tg2v_pairs_row(const Picture *p, int line);
+void tg2v_pairs_pieces(const Scene *mixed, int nearer_b);
+const Scene *tg2v_mixed_scene(void);
+void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b);
+#endif
 /* 60 fps: hand the farther endpoint to the effects painter. */
 void tg2v_blend_effects(void);
 extern const Scene *tg2v_shown;
