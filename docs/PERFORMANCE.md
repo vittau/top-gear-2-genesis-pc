@@ -48,6 +48,16 @@ master clock inside the video frame. Separately, with vsync on at 60.00 Hz the
 guest was quantised to the display refresh (60.00 instead of 59.94 fps, +0.1 %),
 which the bridge then had to remove from the audio for ever.
 
+VSync has therefore been off by default on such displays since then. The V-SYNC
+option (`[video] vsync = 1`, engine patch 0018) turns it back on where that tears:
+the display then sets the pace, one guest frame per refresh, and the pacer runs
+0.2 % above the refresh rate as a speed limit only (at most 60.12 fps when a
+present does not wait). Late frames are still repaid. A hidden or minimized window
+goes back to the 59.94 fps pacer. On macOS the Metal queue drops from three
+pictures to two meanwhile, so that each present waits for the display. Homebrew's
+`sdl2-compat` does not wait even so and stays on the speed limit; releases link
+SDL 2.28.5, which does.
+
 ## 2. Where Top Gear 2's music sequencing runs
 
 Measured, not assumed (dev build with the chip/command rings, `--snd-dump-frame`):

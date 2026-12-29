@@ -9,7 +9,7 @@ all setting keys, defaults and value callbacks are retained.
 |---|---|---|
 | Display | VIDEO | Fullscreen; Window scale |
 | Graphics | VIDEO | Linear filter |
-| Video | VIDEO | Internal resolution |
+| Video | VIDEO | Internal resolution; V-SYNC |
 | Audio | AUDIO | Volume; Unfiltered audio; Music volume; SFX volume |
 | Sound | AUDIO | RACE SOUND |
 | System | SYSTEM | Resume game; Quit game |
@@ -30,6 +30,8 @@ inventories. The initial before/after inventories contain the same 20 labels and
 values. Controller changes save Linear filter Off→On, Internal resolution 2×→3×,
 Music volume 75→70 and SFX volume 60→55; relaunch shows those saved values.
 Internal resolution takes a changed value at the next race start (`HIGHRES.md`, S7).
+V-SYNC (`[video] vsync`, default 0, engine patch 0018) was added later. It takes
+effect at once; the launcher does not list it (`PERFORMANCE.md` 1.3).
 These are local hidden-window checks; owner acceptance and Deck playtest remain
 separate. See the worker report for exact commands, exits and the final SDL build.
 
