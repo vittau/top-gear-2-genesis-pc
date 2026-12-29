@@ -40,14 +40,13 @@ static unsigned long long control_capture_frames;
  * pieces never reach the SAT. */
 static const unsigned k_control_tiles[4] = { 0x157u, 0x15Fu, 0x167u, 0x16Fu };
 static int control_sprites_in_sat(const GVDP *v) {
-    unsigned sat = (unsigned)((v->reg[5] & 0x7F) << 9);
     int link = 0, count = 0;
     for (int n = 0; n < 80; ++n) {
-        unsigned e = sat + (unsigned)link * 8;
+        unsigned e = tg2_sat_entry(v, link);
         unsigned tile = tg2_word(v->vram, e + 4) & 0x7FFu;
         for (int t = 0; t < 4; ++t)
             if (tile == k_control_tiles[t]) { ++count; break; }
-        int next = v->vram[(e + 3) & 0xFFFF] & 0x7F;
+        int next = tg2_sat_link(v, e);
         if (!next || next <= link) break;
         link = next;
     }
@@ -275,9 +274,7 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
     }
     if (!tg2v_reference_pass) ++tg2v_wide_lines;
     unsigned ba = (v->reg[2] & 56) << 10, bb = (v->reg[4] & 7) << 13;
-    unsigned hbase = (v->reg[13] & 63) << 10;
-    int hm = v->reg[11] & 3, hi = hm == 0 ? 0 : hm == 2 ? line & ~7 : line;
-    int ha = tg2_word(v->vram, hbase + hi * 4) & 1023, hb = tg2_word(v->vram, hbase + hi * 4 + 2) & 1023;
+    int ha = tg2v_hscroll(v, line, 0), hb = tg2v_hscroll(v, line, 1);
     int va = v->vsram[0] & 1023, vb = v->vsram[1] & 1023;
     tg2v_rows[line].ha = ha;
     tg2v_rows[line].hb = hb;
@@ -323,16 +320,11 @@ static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, 
         int sy = line - s->y;
         if (sy < 0 || sy >= sh)
             continue;
-        if (s->attr & 0x1000)
-            sy = sh - 1 - sy;
         for (int dx = 0; dx < sw; ++dx) {
             int nx = s->x + dx, ox = origin + nx;
             if (ox < 0 || ox >= w || (nx >= 0 && nx < nw) || covered[ox])
                 continue;
-            int sx = s->attr & 0x800 ? sw - 1 - dx : dx;
-            unsigned tile = ((s->attr & 2047) + (sx / 8) * (sh / 8) + sy / 8) & 2047;
-            unsigned data = v->vram[(tile * 32 + (sy & 7) * 4 + (sx & 7) / 2) & 65535];
-            unsigned c = sx & 1 ? data & 15 : data >> 4;
+            unsigned c = tg2_sprite_texel(v, s->attr, dx, sy, sw, sh);
             if (!c)
                 continue;
             covered[ox] = 1;

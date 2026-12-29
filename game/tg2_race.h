@@ -34,11 +34,16 @@ static inline int tg2_race_tick_active(void) {
         && tg2_ram16(0xFF189Eu) == 0;
 }
 
-/* This row is a 1P race picture: use its own VDP/raster state, which can
- * differ from the CPU's next scene or simulation eligibility. */
-static inline int tg2_race_picture(const GVDP *v) {
+/* The displayed VDP layout and raster handler identify a race in either
+ * player mode, independently of the next CPU scene or tick eligibility. */
+static inline int tg2_race_layout(const GVDP *v) {
     unsigned op = tg2_ram16(0xF9FEu);
     return !(v->reg[12] & 15) && v->reg[16] == 0x11 && ((v->reg[2] & 56) << 10) == 0xC000 &&
-           ((v->reg[4] & 7) << 13) == 0xE000 && !tg2_ram16(0x189Eu) &&
+           ((v->reg[4] & 7) << 13) == 0xE000 &&
            (op == 0x2C9D || op == 0x601E || op == 0x6042);
+}
+
+/* Widescreen and high-resolution composition require a single viewport. */
+static inline int tg2_race_picture(const GVDP *v) {
+    return tg2_race_layout(v) && !tg2_ram16(0x189Eu);
 }

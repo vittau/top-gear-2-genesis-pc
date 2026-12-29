@@ -20,7 +20,7 @@
 #include "tg2_actors.h"
 #include "tg2_hud.h"
 #include "tg2_effects.h"
-#include "tg2_memory.h"
+#include "tg2_video_reads.h"
 
 #include "app_config.h"
 #include "video/genesis_vdp.h"
@@ -154,7 +154,6 @@ static unsigned s_build_frames;
 
 /* Plane B samples at 1x. The atlas rules (road texels, palette banks) are the
  * ones docs/HIGHRES.md §1.4 measured and tg2_video.c draws. */
-static int tile_count(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
 
 /* One atlas row as the builder needs it: the run-length list of the 512 texels
  * the row can show (atlas x -256..255, tg2_video's road_x() domain), taken from
@@ -183,19 +182,14 @@ static char s_reject[TG2_HIGHRES_ROWS];
 static void atlas_row(const GVDP *v, const Tg2RowState *r, int py,
                       unsigned char texel[512]) {
     unsigned base = (unsigned)(r->reg[4] & 7) << 13;
-    int wt = tile_count(r->reg[16] & 3), ht = tile_count((r->reg[16] >> 4) & 3);
+    int wt = tg2_plane_tiles(r->reg[16] & 3), ht = tg2_plane_tiles((r->reg[16] >> 4) & 3);
     unsigned line = base + (unsigned)(((py >> 3) & (ht - 1)) * wt) * 2;
     for (int tx = -32; tx < 32; ++tx) {
         unsigned a = tg2_word(v->vram, line + (unsigned)(tx & (wt - 1)) * 2);
-        unsigned ty = (unsigned)py & 7;
-        if (a & 0x1000) ty ^= 7;
-        const unsigned char *data = &v->vram[((a & 2047) * 32 + ty * 4) & 65535];
         unsigned bank = (a >> 9) & 48;
         unsigned char *out = texel + (tx + 32) * 8;
         for (int px = 0; px < 8; ++px) {
-            unsigned sx = a & 0x800 ? 7u - (unsigned)px : (unsigned)px;
-            unsigned b = data[sx >> 1];
-            unsigned c = sx & 1 ? b & 15 : b >> 4;
+            unsigned c = tg2_plane_texel(v, a, px, py);
             out[px] = (unsigned char)(c ? bank | c : 0);
         }
     }

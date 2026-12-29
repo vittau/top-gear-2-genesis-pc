@@ -1,17 +1,10 @@
 /* Extend world planes, windows and HUD elements into widescreen margins. */
 #include "tg2_video_internal.h"
 
-static int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
 unsigned tg2v_pixel(const GVDP *v, unsigned base, int x, int y, unsigned *attr) {
-    int wt = tg2v_tiles(v->reg[16] & 3), ht = tg2v_tiles((v->reg[16] >> 4) & 3);
+    int wt = tg2_plane_tiles(v->reg[16] & 3), ht = tg2_plane_tiles((v->reg[16] >> 4) & 3);
     unsigned a = tg2_word(v->vram, base + (((y >> 3) & (ht - 1)) * wt + ((x >> 3) & (wt - 1))) * 2);
-    unsigned px = x & 7, py = y & 7;
-    if (a & 0x800)
-        px ^= 7;
-    if (a & 0x1000)
-        py ^= 7;
-    unsigned b = v->vram[((a & 2047) * 32 + py * 4 + px / 2) & 65535];
-    unsigned c = px & 1 ? b & 15 : b >> 4;
+    unsigned c = tg2_plane_texel(v, a, x, y);
     *attr = a;
     return c ? ((a >> 9) & 48) | c : 0;
 }
@@ -111,16 +104,14 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
     /* The map's 1P/leader markers bypass the scenery mapper. ROM $00FE8A
      * positions two 2x2 sprites from $FF8B76/$FF8B7E; $00F468 copies them
      * into the SAT. Read the displayed SAT, never the next CPU picture. */
-    unsigned sat = (v->reg[5] & 127) << 9;
-    int link = 0, on_line = 0, budget = nw;
+    int on_line = 0, budget = nw;
     static unsigned char occupied[4096];
     memset(occupied, 0, sizeof occupied);
-    for (int n = 0; n < 64; ++n) {
-        unsigned e = sat + link * 8;
+    for (Tg2Sat sat = {0, 64}; sat.left; tg2_sat_advance(v, &sat)) {
+        unsigned e = tg2_sat_entry(v, sat.link);
         int y = (tg2_word(v->vram, e) & 1023) - 128;
         unsigned size = v->vram[(e + 2) & 65535], attr = tg2_word(v->vram, e + 4);
         int sw = (((size >> 2) & 3) + 1) * 8, sh = ((size & 3) + 1) * 8;
-        int next = v->vram[(e + 3) & 65535] & 127;
         if (line >= y && line < y + sh) {
             if (++on_line > 16)
                 break;
@@ -128,7 +119,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             if (!xword && on_line > 1)
                 break;
             int x = xword - 128, sy = line - y;
-            int skip_actor = tg2v_actor_free && tg2v_promoted_sat(link);
+            int skip_actor = tg2v_actor_free && tg2v_promoted_sat(sat.link);
             int marker = size == 5 && (attr & 0x8000) &&
                          ((attr & 2047) == 0x106 || (attr & 2047) == 0x10E);
             /* The game also draws the whole instrument cluster as sprites,
@@ -142,15 +133,13 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             if (!edges || (!marker && side && !tg2v_hud_region(x, side)))
                 side = 0;
             int hud = side != 0;
-            if (attr & 0x1000)
-                sy = sh - 1 - sy;
+            sy = tg2_sprite_y(attr, sy, sh);
             for (int dx = 0; dx < sw; ++dx) {
                 int shift = hud ? (side < 0 ? -origin : right) : 0;
                 int nx = x + dx, ox = origin + nx + shift;
-                int sx = attr & 0x800 ? sw - 1 - dx : dx;
-                unsigned tile = ((attr & 2047) + (sx / 8) * (sh / 8) + sy / 8) & 2047;
-                unsigned data = v->vram[(tile * 32 + (sy & 7) * 4 + (sx & 7) / 2) & 65535];
-                unsigned c = sx & 1 ? data & 15 : data >> 4;
+                int sx = tg2_sprite_x(attr, dx, sw);
+                unsigned tile = tg2_sprite_tile(attr, sx, sy, sh);
+                unsigned c = tg2_tile_texel(v->vram, tile, sx, sy);
                 if (!c || skip_actor)
                     continue;
                 c |= (attr >> 9) & 48;
@@ -181,7 +170,7 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
                 } else if (nx >= 0 && nx < nw) {
                     sprites[nx] = c;
                     spr_attr[nx] = attr;
-                    int piece=tg2v_shown && link<64?tg2v_shown->sat_piece[link]:-1;
+                    int piece=tg2v_shown && sat.link<64?tg2v_shown->sat_piece[sat.link]:-1;
                     spr_front[nx]=piece<0?65535:piece+1;
                 }
             }
@@ -189,9 +178,6 @@ void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
             if (budget <= 0)
                 break;
         }
-        if (!next)
-            break;
-        link = next;
     }
     if (!dirty)
         return;
@@ -256,11 +242,7 @@ static int window_band_edge(const GVDP *v, int line, const uint32_t *native,
         if (!tg2v_window_at(v, line, x)) return 0;
         unsigned attr = tg2_word(v->vram, base + ((line / 8) * 32 + x / 8) * 2);
         if (!(attr & 0x8000)) return 0;
-        unsigned px = x & 7, py = line & 7;
-        if (attr & 0x800) px ^= 7;
-        if (attr & 0x1000) py ^= 7;
-        unsigned data = v->vram[((attr & 2047) * 32 + py * 4 + px / 2) & 65535];
-        unsigned c = px & 1 ? data & 15 : data >> 4;
+        unsigned c = tg2_plane_texel(v, attr, x, line);
         if (!c || genesis_dac_cram_to_argb(v->cram[((attr >> 9) & 48) | c], 0) != native[edge])
             return 0;
     }
@@ -384,9 +366,7 @@ void tg2v_audit_margins(const GVDP *v, int line, const uint32_t *native,
     }
     if (!margin_audit || w <= nw) return;
     unsigned ba = (v->reg[2] & 56) << 10, bb = (v->reg[4] & 7) << 13;
-    unsigned hbase = (v->reg[13] & 63) << 10;
-    int hm = v->reg[11] & 3, hi = hm == 0 ? 0 : hm == 2 ? line & ~7 : line;
-    int ha = tg2_word(v->vram, hbase + hi * 4) & 1023, hb = tg2_word(v->vram, hbase + hi * 4 + 2) & 1023;
+    int ha = tg2v_hscroll(v, line, 0), hb = tg2v_hscroll(v, line, 1);
     int va = v->vsram[0] & 1023, vb = v->vsram[1] & 1023;
     int origin = (w - nw) / 2;
     for (int side = 0; side < 2; ++side) {

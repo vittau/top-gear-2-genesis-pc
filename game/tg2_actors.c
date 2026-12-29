@@ -5,7 +5,7 @@
 #include "tg2_actors.h"
 #include "tg2_cars.h"
 #include "genesis_runtime.h"
-#include "tg2_memory.h"
+#include "tg2_video_reads.h"
 #include "tg2_highres.h"
 #include "video/genesis_vdp.h"
 #include "video/genesis_dac.h"
@@ -523,10 +523,7 @@ static int raster_model(const GVDP *v, unsigned first, unsigned count) {
         const Tg2ModelPiece *p = &pieces[i];
         int pw = (((p->size >> 2) & 3) + 1)*8, ph = ((p->size & 3) + 1)*8;
         for (int dy = 0; dy < ph; ++dy) for (int dx = 0; dx < pw; ++dx) {
-            int sx = p->attr & 0x800 ? pw-1-dx : dx, sy = p->attr & 0x1000 ? ph-1-dy : dy;
-            unsigned tile = ((p->attr & 2047) + (sx/8)*(ph/8) + sy/8) & 2047;
-            unsigned b = v->vram[(tile*32+(sy&7)*4+(sx&7)/2)&65535];
-            unsigned c = sx&1 ? b&15 : b>>4;
+            unsigned c = tg2_sprite_texel(v, p->attr, dx, dy, pw, ph);
             if (!c) continue;
             int x = p->dx-x0+dx, y = p->dy-y0+dy;
             texels[y*w+x] = c | ((p->attr >> 9)&48) | ((p->attr >> 8)&128);
@@ -604,10 +601,6 @@ static struct {
 /* Totals for qualification: frames of the crash (all, rollover), dust drawn,
  * dust left native, frames whose player car is no known drawing, jumps. */
 static unsigned crash_frames[2], dust_drawn, dust_native, unknown_frames, jump_frames;
-static int plane_scroll(const GVDP *v, int line) {
-    int mode = v->reg[11] & 3, y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
-    return (int)(tg2_word(v->vram, ((v->reg[13] & 63u) << 10) + (unsigned)y * 4) & 511);
-}
 /* Read the box as a car. 0: it is not all high-priority cells, or empty. */
 static int read_plane_car(const GVDP *v, int box) {
     unsigned names = (v->reg[2] & 56u) << 10;
@@ -618,10 +611,7 @@ static int read_plane_car(const GVDP *v, int box) {
         for (int x = 0; x < cw; ++x) {
             unsigned a = tg2_word(v->vram, names + (unsigned)((plane_car.map_y + y) / 8 * 64 + (plane_car.map_x + x) / 8) * 2);
             if (!(a & 0x8000)) return 0;
-            unsigned px = (unsigned)x & 7, py = (unsigned)y & 7;
-            if (a & 0x800) px ^= 7;
-            if (a & 0x1000) py ^= 7;
-            unsigned b = v->vram[((a & 2047) * 32 + py * 4 + px / 2) & 65535], c = px & 1 ? b & 15 : b >> 4;
+            unsigned c = tg2_plane_texel(v, a, x, y);
             plane_car.texels[y][x] = (unsigned char)(c ? c | ((a >> 9) & 48) | 128 : 0);
             if (!c) continue;
             if (x < lx) lx = x;
@@ -660,7 +650,7 @@ void tg2_actors_strip_plane_car(const GVDP *v, int line, int nw, GVDPRasterRow *
     if (!plane_car.on && !plane_car.unknown) return;
     int y = ((line + (int)(v->vsram[0] & 511)) & 511) - plane_car.map_y, offset = ((int)row->width - nw) / 2;
     if (y < 0 || y >= plane_car.h) return;
-    int left = ((plane_car.map_x + plane_scroll(v, line) + 128) & 511) - 128;
+    int left = ((plane_car.map_x + (int)(tg2v_hscroll(v, line, 0) & 511) + 128) & 511) - 128;
     if (left <= -plane_car.w || left >= nw) return;
     if (!plane_car.seen) {
         unknown_frames += !!plane_car.unknown;
@@ -693,8 +683,7 @@ int tg2_actors_tread_sprite(unsigned attr, unsigned size, int line) {
 static void prepare_dust(const GVDP *v, int link, unsigned attr, int x, int y) {
     unsigned char texels[TG2_DUST_SIZE * TG2_DUST_SIZE];
     for (int r = 0; r < TG2_DUST_SIZE; ++r) for (int c = 0; c < TG2_DUST_SIZE; ++c) {
-        unsigned b = v->vram[((attr & 2047) * 32 + (unsigned)(c / 8 * 64 + r * 4 + (c & 7) / 2)) & 65535];
-        texels[r * TG2_DUST_SIZE + c] = (unsigned char)(c & 1 ? b & 15 : b >> 4);
+        texels[r * TG2_DUST_SIZE + c] = tg2_sprite_texel(v, attr & 2047, c, r, TG2_DUST_SIZE, TG2_DUST_SIZE);
     }
     const Tg2CarArt *art = tg2_dust_vector(texels);
     if (!art) { ++dust_native; return; }
@@ -713,8 +702,7 @@ static void prepare_air_shadow(const GVDP *v, int link, unsigned attr, unsigned 
     const Tg2CarArt *art = NULL;
     if ((attr & 2047) == first) {
         for (int r = 0; r < h; ++r) for (int c = 0; c < w; ++c) {
-            unsigned b = v->vram[((first + (unsigned)(c / 8 * rows + r / 8)) * 32 + (unsigned)((r & 7) * 4 + (c & 7) / 2)) & 65535];
-            texels[r * w + c] = (unsigned char)(c & 1 ? b & 15 : b >> 4);
+            texels[r * w + c] = tg2_sprite_texel(v, first, c, r, w, h);
         }
         art = tg2_air_shadow_vector(texels, w, h);
         if (!art) { ++dust_native; return; }
@@ -731,24 +719,21 @@ static void prepare_air_shadow(const GVDP *v, int link, unsigned attr, unsigned 
 enum { JUMP_W = 64, JUMP_H = 40 };
 static struct { int links[4], on; } jump_car;
 static void prepare_jump_car(const GVDP *v) {
-    unsigned sat = (v->reg[5] & 127u) << 9;
-    int link = 0, found = 0, x[4], y[4];
+    int found = 0, x[4], y[4];
     unsigned attrs[4];
     jump_car.on = 0;
     if (tg2_highres_scale() < 2 || art_count > TG2_MAX_ACTORS * 2 || !(v->reg[1] & 64)) return;
-    for (int n = 0; n < 64; ++n) {
-        unsigned e = sat + (unsigned)link * 8, attr = tg2_word(v->vram, e + 4), size = v->vram[(e + 2) & 65535];
+    for (Tg2Sat sat = {0, 64}; sat.left; tg2_sat_advance(v, &sat)) {
+        unsigned e = tg2_sat_entry(v, sat.link), attr = tg2_word(v->vram, e + 4), size = v->vram[(e + 2) & 65535];
         int part = size == 12 && (attr & 0x17FF) == 0x112 ? 0 : size == 15 && (attr & 0x17FF) == 0x116 ? 1 : -1;
         if (part >= 0) {
             part += attr & 0x800 ? 2 : 0;
             if (found & 1 << part) return;
             found |= 1 << part;
-            jump_car.links[part] = link; attrs[part] = attr;
+            jump_car.links[part] = sat.link; attrs[part] = attr;
             x[part] = (int)(tg2_word(v->vram, e + 6) & 1023) - 128;
             y[part] = (int)(tg2_word(v->vram, e) & 1023) - 128;
         }
-        link = v->vram[(e + 3) & 65535] & 127;
-        if (!link) break;
     }
     if (found != 15) return;
     for (int i = 1; i < 4; ++i)
@@ -757,8 +742,7 @@ static void prepare_jump_car(const GVDP *v) {
     int lx = JUMP_W, ly = JUMP_H, ry = 0, mirror;
     for (int r = 0; r < JUMP_H; ++r) for (int c = 0; c < JUMP_W / 2; ++c) {
         unsigned tile = r < 8 ? 0x112u + (unsigned)c / 8 : 0x116u + (unsigned)(c / 8 * 4 + (r - 8) / 8);
-        unsigned b = v->vram[(tile * 32 + (unsigned)((r & 7) * 4 + (c & 7) / 2)) & 65535];
-        b = c & 1 ? b & 15 : b >> 4;
+        unsigned b = tg2_tile_texel(v->vram, tile, c, r);
         all[r][c] = all[r][JUMP_W - 1 - c] = (unsigned char)(b ? b | flags : 0);
         if (!b) continue;
         if (c < lx) lx = c;
@@ -786,23 +770,19 @@ static void prepare_jump_car(const GVDP *v) {
     art_cache[art_count++] = (Art){0, ~0u, lx - JUMP_W / 2, ly - JUMP_H, w, h, texels};
 }
 static void prepare_flames(const GVDP *v) {
-    unsigned sat = (v->reg[5] & 127u) << 9;
-    int link = 0;
-    for (int n = 0; n < 64 && flame_count < MAX_FLAMES; ++n) {
-        unsigned e = sat + (unsigned)link * 8, attr = tg2_word(v->vram, e + 4);
+    for (Tg2Sat sat = {0, 64}; sat.left && flame_count < MAX_FLAMES; tg2_sat_advance(v, &sat)) {
+        unsigned e = tg2_sat_entry(v, sat.link), attr = tg2_word(v->vram, e + 4);
         int y = (int)(tg2_word(v->vram, e) & 1023) - 128, x = (int)(tg2_word(v->vram, e + 6) & 1023) - 128;
-        if (v->vram[(e + 2) & 65535] == 5 && (attr == 0x818F || attr == 0x898F)) prepare_dust(v, link, attr, x, y);
+        if (v->vram[(e + 2) & 65535] == 5 && (attr == 0x818F || attr == 0x898F)) prepare_dust(v, sat.link, attr, x, y);
         else if (v->vram[(e + 2) & 65535] == 12 && ((attr & ~0x800u) == 0x18F || (attr & ~0x800u) == 0x193))
-            prepare_air_shadow(v, link, attr, 0x18F, 4, 1, x, y);
+            prepare_air_shadow(v, sat.link, attr, 0x18F, 4, 1, x, y);
         else if (jump_car.on && v->vram[(e + 2) & 65535] == 9 && ((attr & 0x1FFF) == 0x126 || (attr & 0x1FFF) == 0x12C))
-            prepare_air_shadow(v, link, attr, 0x126, 3, 2, x, y);
+            prepare_air_shadow(v, sat.link, attr, 0x126, 3, 2, x, y);
         else if (tg2_actors_tread_sprite(attr, v->vram[(e + 2) & 65535], y)) {
             unsigned char all[FLAME_H][FLAME_W], cut[FLAME_H * FLAME_W];
             int x0 = FLAME_W, y0 = FLAME_H, x1 = 0, y1 = 0;
             for (int r = 0; r < FLAME_H; ++r) for (int c = 0; c < FLAME_W; ++c) {
-                int sx = attr & 0x800 ? FLAME_W - 1 - c : c;
-                unsigned b = v->vram[((attr & 2047) * 32 + (unsigned)(sx / 8 * 32 + r * 4 + (sx & 7) / 2)) & 65535];
-                b = sx & 1 ? b & 15 : b >> 4;
+                unsigned b = tg2_sprite_texel(v, attr, c, r, FLAME_W, FLAME_H);
                 all[r][c] = b == 11 || b == 12 ? (unsigned char)b : 0;
                 if (!all[r][c]) continue;
                 if (c < x0) x0 = c;
@@ -814,15 +794,13 @@ static void prepare_flames(const GVDP *v) {
             for (int r = 0; r < h; ++r) memcpy(cut + r * w, &all[y0 + r][x0], (size_t)w);
             const Tg2CarArt *art = w > 0 ? tg2_flame_vector(cut, w, h, &mirror) : NULL;
             if (art) {
-                flames[flame_count].link = link; flames[flame_count].art = art;
+                flames[flame_count].link = sat.link; flames[flame_count].art = art;
                 flames[flame_count].x = x + x0; flames[flame_count].y = y + y0;
                 flames[flame_count].mirror = mirror; flames[flame_count].taken = 0;
                 flames[flame_count].kind = FLAME;
                 flames[flame_count++].base = (attr >> 9) & 48;
             }
         }
-        link = v->vram[(e + 3) & 65535] & 127;
-        if (!link) break;
     }
     if (flame_count == 1 && !flames[0].art) flame_count = 0;    /* half a shadow */
 }
@@ -835,34 +813,30 @@ static struct { int links[8], count, x, y; const Tg2CarArt *art; } messages[MESS
 static unsigned message_drawn, message_native, message_unknown;
 static void prepare_messages(const GVDP *v) {
     static unsigned char all[MESSAGE_H][MESSAGE_W], cut[MESSAGE_H * MESSAGE_W];
-    unsigned sat = (v->reg[5] & 127u) << 9;
-    int link = 0, used_by[MESSAGES] = {0}, lefts[MESSAGES], tops[MESSAGES];
+    int used_by[MESSAGES] = {0}, lefts[MESSAGES], tops[MESSAGES];
     for (int part = 0; part < MESSAGES; ++part) { messages[part].count = 0; lefts[part] = tops[part] = 32767; }
     if (tg2_highres_scale() < 2 || !(v->reg[1] & 64)) return;
-    for (int n = 0; n < 64; ++n) {
-        unsigned e = sat + (unsigned)link * 8, attr = tg2_word(v->vram, e + 4), tile = attr & 2047;
+    for (Tg2Sat sat = {0, 64}; sat.left; tg2_sat_advance(v, &sat)) {
+        unsigned e = tg2_sat_entry(v, sat.link), attr = tg2_word(v->vram, e + 4), tile = attr & 2047;
         if ((attr & 0xF800) == 0x8000 && tile >= PAUSE_TILE && tile < MESSAGE_END) {
             int part = tile < MESSAGE_TILE ? PAUSE : tile == MESSAGE_TILE && v->vram[(e + 2) & 65535] == 1 ? NUMBER : TEXT;
             int y = (int)(tg2_word(v->vram, e) & 1023) - 128, x = (int)(tg2_word(v->vram, e + 6) & 1023) - 128;
-            if (used_by[part] < 8) messages[part].links[used_by[part]++] = link;
+            if (used_by[part] < 8) messages[part].links[used_by[part]++] = sat.link;
             if (x < lefts[part]) lefts[part] = x;
             if (y < tops[part]) tops[part] = y;
         }
-        link = v->vram[(e + 3) & 65535] & 127;
-        if (!link) break;
     }
     for (int part = 0; part < MESSAGES; ++part) {
         int left = lefts[part], top = tops[part], x0 = MESSAGE_W, y0 = MESSAGE_H, x1 = 0, y1 = 0, used = used_by[part], fits = 1;
         if (!used) continue;
         memset(all, 0, sizeof all);
         for (int i = 0; i < used; ++i) {
-            unsigned e = sat + (unsigned)messages[part].links[i] * 8, tile = tg2_word(v->vram, e + 4) & 2047u, size = v->vram[(e + 2) & 65535];
+            unsigned e = tg2_sat_entry(v, messages[part].links[i]), tile = tg2_word(v->vram, e + 4) & 2047u, size = v->vram[(e + 2) & 65535];
             int y = (int)(tg2_word(v->vram, e) & 1023) - 128 - top, x = (int)(tg2_word(v->vram, e + 6) & 1023) - 128 - left;
             int w = (int)((size >> 2 & 3) + 1) * 8, h = (int)((size & 3) + 1) * 8;
             if (x + w > MESSAGE_W || y + h > MESSAGE_H) { fits = 0; break; }
             for (int r = 0; r < h; ++r) for (int c = 0; c < w; ++c) {
-                unsigned b = v->vram[((tile + (unsigned)(c / 8 * (h / 8) + r / 8)) * 32 + (unsigned)((r & 7) * 4 + (c & 7) / 2)) & 65535];
-                b = c & 1 ? b & 15 : b >> 4;
+                unsigned b = tg2_sprite_texel(v, tile, c, r, w, h);
                 if (!b || all[y + r][x + c]) continue;
                 all[y + r][x + c] = (unsigned char)b;
                 if (x + c < x0) x0 = x + c;

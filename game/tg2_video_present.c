@@ -62,14 +62,6 @@ static void audit_begin(void) {
         1024, 140, 73};
     for (unsigned i = 0; i < sizeof header / sizeof *header; ++i) audit_u32(header[i]);
 }
-#endif
-unsigned tg2v_hscroll(const GVDP *v, int line, int plane) {
-    unsigned base = (v->reg[13] & 63) << 10;
-    int mode = v->reg[11] & 3;
-    int y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
-    return tg2_word(v->vram, base + y * 4 + plane * 2) & 1023;
-}
-#ifdef GEN_ENABLE_TRACE
 static void audit_row(int line, const GVDP *a, const GVDP *b, const GVDP *image,
                       int image_hs, unsigned image_vsram) {
     if (!road_audit || line < 140 || line > 212) return;
@@ -136,27 +128,23 @@ static void put_word(unsigned char *p, unsigned a, unsigned x) {
  * allocation index (the game builds that list backwards and culls entries).
  * Appearance/disappearance and animation changes keep the older picture. */
 static void mix_sprites(GVDP *out, const GVDP *b) {
-    unsigned sa = (out->reg[5] & 127) << 9, sb = (b->reg[5] & 127) << 9;
     unsigned char used[80] = {0};
-    int ia = 0;
-    for (int n = 0; n < 64; ++n) {
-        unsigned a = sa + ia * 8;
+    for (Tg2Sat ia = {0, 64}; ia.left && ia.link < 64; tg2_sat_advance(out, &ia)) {
+        unsigned a = tg2_sat_entry(out, ia.link);
         int ax = (tg2_word(out->vram, a + 6) & 511), ay = tg2_word(out->vram, a) & 1023;
-        int ib = 0, best = -1, distance = 4096;
-        for (int k = 0; k < 64; ++k) {
-            unsigned q = sb + ib * 8;
-            if (!used[ib] && tg2_word(out->vram, a + 4) == tg2_word(b->vram, q + 4) &&
+        int best = -1, distance = 4096;
+        for (Tg2Sat ib = {0, 64}; ib.left && ib.link < 64; tg2_sat_advance(b, &ib)) {
+            unsigned q = tg2_sat_entry(b, ib.link);
+            if (!used[ib.link] && tg2_word(out->vram, a + 4) == tg2_word(b->vram, q + 4) &&
                 out->vram[(a + 2) & 65535] == b->vram[(q + 2) & 65535]) {
                 int d = abs(ax - (int)(tg2_word(b->vram, q + 6) & 511)) +
                         abs(ay - (int)(tg2_word(b->vram, q) & 1023));
-                if (d < distance) { best = ib; distance = d; }
+                if (d < distance) { best = ib.link; distance = d; }
             }
-            ib = b->vram[(q + 3) & 65535] & 127;
-            if (!ib || ib >= 64) break;
         }
         if (best >= 0 && distance < 96) {
             used[best] = 1;
-            unsigned q = sb + best * 8;
+            unsigned q = tg2_sat_entry(b, best);
             if (sprite_undo_count < 64) {
                 sprite_undo_addr[sprite_undo_count] = a;
                 sprite_undo_y[sprite_undo_count] = tg2_word(out->vram, a);
@@ -166,8 +154,6 @@ static void mix_sprites(GVDP *out, const GVDP *b) {
             put_word(out->vram, a, mix_wrap(ay, tg2_word(b->vram, q) & 1023, 1023));
             put_word(out->vram, a + 6, mix_wrap(ax, tg2_word(b->vram, q + 6) & 511, 511));
         }
-        ia = out->vram[(a + 3) & 65535] & 127;
-        if (!ia || ia >= 64) break;
     }
 }
 static void mix_pieces(const Scene *a, const Scene *b) {
@@ -402,10 +388,7 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
     } else if (ga.valid != gb.valid) {
         hs = tg2v_hscroll(source, line, 1); /* horizon/segment boundary: snap row */
     }
-    unsigned base = (row_vdp->reg[13] & 63) << 10;
-    int hm = row_vdp->reg[11] & 3;
-    int hy = hm == 0 ? 0 : hm == 2 ? line & ~7 : line;
-    unsigned scroll_slot = base + hy * 4 + 2;
+    unsigned scroll_slot = tg2v_hscroll_slot(row_vdp, line, 1);
     unsigned scroll_saved = tg2_word(row_vdp->vram, scroll_slot);
     put_word(row_vdp->vram, scroll_slot, hs);
     sprite_undo_count = 0;

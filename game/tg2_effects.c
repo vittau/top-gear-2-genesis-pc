@@ -13,7 +13,7 @@
 #include "tg2_effects.h"
 #include "tg2_actors.h"
 #include "tg2_highres.h"
-#include "tg2_memory.h"
+#include "tg2_video_reads.h"
 
 #include "video/genesis_dac.h"
 
@@ -36,15 +36,8 @@ int tg2_effects_active(void) {
 /* Plane-A texel: palette index, or 0 when it is clear or low priority. */
 static unsigned texel(const GVDP *v, int x, int y) {
     unsigned a = tg2_word(v->vram, ((v->reg[2] & 56u) << 10) + (unsigned)(((y >> 3) & 63) * 64 + ((x >> 3) & 63)) * 2);
-    unsigned px = (unsigned)x & 7, py = (unsigned)y & 7;
-    if (a & 0x800) px ^= 7;
-    if (a & 0x1000) py ^= 7;
-    unsigned b = v->vram[((a & 2047) * 32 + py * 4 + px / 2) & 65535], c = px & 1 ? b & 15 : b >> 4;
+    unsigned c = tg2_plane_texel(v, a, x, y);
     return c && (a & 0x8000) ? ((a >> 9) & 48) | c : 0;
-}
-static int scroll_a(const GVDP *v, int line) {
-    int mode = v->reg[11] & 3, y = mode == 0 ? 0 : mode == 2 ? line & ~7 : line;
-    return (int)(tg2_word(v->vram, ((v->reg[13] & 63u) << 10) + (unsigned)y * 4) & 1023);
 }
 
 /* Rows as displayed: plane-A scroll, and what stays in front. */
@@ -215,7 +208,7 @@ static int tunnel_y(int y) { return y >= 88 && y < 128; }
 static int row_runs(const GVDP *v, int line, Band *b) {
     int y = (line + (v->vsram[0] & 1023)) & 511;
     if (!(v->reg[1] & 64) || !tunnel_y(y)) return 0;
-    int ha = scroll_a(v, line), solid = 0;
+    int ha = tg2v_hscroll(v, line, 0), solid = 0;
     b->runs = 0;
     b->y0 = line;
     b->y1 = line + 1;
@@ -413,7 +406,7 @@ void tg2_effects_strip_row(const GVDP *v, int line, int nw, GVDPRasterRow *row,
     int offset = ((int)row->width - nw) / 2, tunnel = 0;
     int y = (line + (v->vsram[0] & 1023)) & 511;
     s_row[line].serial = s_serial;
-    s_row[line].ha = scroll_a(v, line);
+    s_row[line].ha = tg2v_hscroll(v, line, 0);
     s_row[line].y = y;
     s_row[line].stripped = 0;
     memcpy(s_front[line], front, NATIVE_W);
