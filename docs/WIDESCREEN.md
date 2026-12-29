@@ -184,9 +184,8 @@ the in-game overlay's Mods section ("HUD"); both persist the same value in
 placement = centered   ; or edges
 ```
 
-The renderer applies it through `tg2_video_set_hud_mode(0|1)` /
-the renderer’s private `tg2_video_get_hud_mode()` without resetting the scene;
-probes can force it with `TG2_HUD_MODE=centered|edges`. It has no effect with
+The renderer uses `tg2_video_set_hud_mode(0|1)` and the private getter
+`tg2v_tg2_video_get_hud_mode()`. Probes can force it with `TG2_HUD_MODE=centered|edges`. It has no effect with
 widescreen Off, in menus or in split-screen. Resets and state loads retain the
 presentation preference.
 

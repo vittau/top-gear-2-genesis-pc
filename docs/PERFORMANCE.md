@@ -466,8 +466,8 @@ crystal to absorb.
 
 ### 10.5 The fix
 
-`patches/segagenesisrecomp/0006-audio-drc-prime-snap-and-ratio-bound.patch`
-(regenerated; it now carries all four changes), config in `runner/audio.c`:
+`patches/segagenesisrecomp/0006-stabilize-device-drift-and-chip-sample-clocks.patch`
+with settings in `runner/audio.c`:
 
 | Change | Value | Why |
 |---|---|---|
