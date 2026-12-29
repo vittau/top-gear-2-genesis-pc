@@ -1,6 +1,6 @@
-From 1cf625e2705eefda18d699d7cafc565c07e732d1 Mon Sep 17 00:00:00 2001
+From 13f83779690d3c1c8e5bfd774847f4144861dd75 Mon Sep 17 00:00:00 2001
 From: Vitor Machado <2932830+vittau@users.noreply.github.com>
-Date: Tue, 29 Dec 2026 18:09:35 -0300
+Date: Tue, 29 Dec 2026 18:22:01 -0300
 Subject: [PATCH] Offer VSync near the guest rate and let the display set the
  pace
 
@@ -136,7 +136,7 @@ index 10388bd..1f0f770 100644
   * Never round display/guest to an integer: 144 Hz needs alternating two/three
   * presentations per NTSC tick. This clock cannot advance the simulation. */
 diff --git a/runner/main.c b/runner/main.c
-index f3b20d2..59430eb 100644
+index f3b20d2..f50dfd8 100644
 --- a/runner/main.c
 +++ b/runner/main.c
 @@ -34,6 +34,9 @@
@@ -174,7 +174,7 @@ index f3b20d2..59430eb 100644
   * it on here (or in the launcher's Mods page) before reproducing a problem on
   * the next launch; nothing is recorded while it stays off. */
  static const RecompRuntimeUiItem s_diagnostics_item={"mods.diagnostics.enabled","Mods","Diagnostics (bug report)","Records a replay of this session under logs/ for a bug report. Off for normal play. On takes effect next launch: turn it on, restart, reproduce the problem, then attach the logs folder.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
-+static const RecompRuntimeUiItem s_vsync_item={"video.vsync","Video","V-SYNC","Removes screen tearing; may add a little input delay.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
++static const RecompRuntimeUiItem s_vsync_item={"video.vsync","Video","V-SYNC","Removes screen tearing but may add a little input delay.",RECOMP_RUNTIME_UI_BOOL,0,1,1};
  static const char *const s_mod_aspects[]={"Adaptive","16:9","21:9","32:9"};
  static const int s_hd_scales[]={1,2,4,8,16,32,64};
  static const char *const s_hd_labels[]={"Native","2x","4x","8x","16x","32x","64x"};
