@@ -132,6 +132,11 @@ int tg2_video_hook(uint32_t pc) {
         unsigned attr = tg2_mem16(header + 2) | (g_cpu.D[5] & 65535);
         if (tg2_word(g_ram, 0x1878) != 0xFD66)
             x += (tg2_mem16(header + 2) & 0x800) ? (int16_t)g_cpu.D[6] : -(int16_t)g_cpu.D[6];
+        /* The game's own horizontal cull: the whole group by its authored half
+         * width ($B5FA..$B604), then each sprite by its cells ($B738..$B746).
+         * A group's cells can reach further than its half width. */
+        int left = (int16_t)g_cpu.D[3], half = (int16_t)g_cpu.D[6];
+        int beside = left >= 256 || left + 2 * half < 0;
         for (unsigned i = 0; i < count; i++, p += 8) {
             unsigned sz = tg2_mem16(p + 2) >> 8, pa = tg2_mem16(p + 4);
             int pw = (((sz >> 2) & 3) + 1) * 8, ph = ((sz & 3) + 1) * 8;
@@ -151,6 +156,8 @@ int tg2_video_hook(uint32_t pc) {
             piece->part = (short)current_part;
             piece->kind = tg2_word(g_ram,0x187C)&255;
             piece->x = px;
+            piece->beside = (unsigned char)(beside || px - object_wrap >= (int16_t)tg2_word(g_ram, 0x23E0) ||
+                                            px - object_wrap + pw <= (int16_t)tg2_word(g_ram, 0x23E2));
             piece->y = py + (int16_t)tg2_word(g_ram, 0x2452) - 128;
             piece->size = sz & 15;
             piece->attr = (((attr ^ (pa & 0x1800)) + (pa & 2047)) | tg2_word(g_ram, 0x234E)) & 65535;

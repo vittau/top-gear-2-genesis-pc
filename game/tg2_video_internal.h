@@ -46,7 +46,7 @@ typedef struct {
     unsigned attr, size;
     int actor;
     short part;                 /* scenery part, or -1: a car               */
-    unsigned char kind;
+    unsigned char kind, beside; /* beside: the game's horizontal cull took it */
 } Piece;
 typedef struct {
     Piece pieces[MAX_PIECES];

@@ -200,15 +200,15 @@ static void mix_sprites(GVDP *out, const GVDP *b, const Scene *near, const Scene
                     mix_wrap(ay, tg2_word(b->vram, q) & 1023, 1023));
     }
 }
-/* The game leaves out of its sprite table the scenery sprites that lie wholly
- * beside the native picture. One that moves into it on the way to the other
- * picture gets a free entry, behind the nearer objects as the game links them. */
+/* The game leaves objects and cars beside the native picture out of its sprite
+ * table (Piece.beside). What moves into it on the way to the other picture gets a
+ * free entry, behind the nearer objects as the game links them. */
 enum { MAX_ENTERING = 16 };
 static struct { int piece, link, after; } entering[MAX_ENTERING];
 static unsigned entering_count;
-static int beside_native(const Piece *p) {
+static int in_native(const Piece *p) {
     int width = (int)(((p->size >> 2) & 3) + 1) * 8;
-    return p->x >= 256 || p->x + width <= 0;
+    return p->x < 256 && p->x + width > 0;
 }
 int tg2v_row_in_native(const GVDP *v, const Piece *p, int x, int y) {
     int w = (int)(((p->size >> 2) & 3) + 1) * 8, h = (int)((p->size & 3) + 1) * 8;
@@ -218,9 +218,8 @@ int tg2v_row_in_native(const GVDP *v, const Piece *p, int x, int y) {
 }
 static void enter_sprites(const Scene *a) {
     int entries = (int)a->sat_size / 8;
-    entering_count = 0;
     for (int i = 0; i < (int)a->count && entries && entries + (int)entering_count < 64; ++i) {
-        if (a->pieces[i].part < 0 || !beside_native(&a->pieces[i]) || beside_native(&mixed_scene.pieces[i])) continue;
+        if (!a->pieces[i].beside || !in_native(&mixed_scene.pieces[i])) continue;
         if (entering_count == MAX_ENTERING) break;
         int after = -1, farther = entries;
         for (int k = 0; k < entries; ++k) {
@@ -337,7 +336,8 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         actor->x=fmax(actor->gx,fmin(actor->gx+255.0/256,actor->x));
         actor->y=fmax(actor->gy,fmin(actor->gy+255.0/256,actor->y));
     }
-    enter_sprites(a);
+    entering_count = 0;
+    if (tg2v_phase_num) enter_sprites(a);       /* the game's own picture stays as it is */
 }
 /* The game shows a picture by swapping its two raster lists. Watch every
  * frame, also those a late runner will not show: after two swaps the pointer
