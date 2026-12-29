@@ -74,8 +74,7 @@ extern unsigned char *tg2v_actor_occluder;
 extern unsigned long long tg2v_actor_rows, tg2v_actor_row_mismatches;
 void tg2v_audit_margins(const GVDP *v, int line, const uint32_t *native,
                           int nw, const uint32_t *out, int w);
-extern int tg2v_synthesizing, tg2v_audit_race_frame;
-int tg2v_canvas_scale(void);
+extern int tg2v_synthesizing;
 int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
                              int native_w, int native_h);
 int tg2v_configure(const char *s);
@@ -94,7 +93,6 @@ extern Picture *tg2v_from_picture, *tg2v_to_picture;
 extern int tg2v_hide_overscan;
 extern int tg2v_highres_wanted;
 unsigned tg2v_hscroll(const GVDP *v, int line, int plane);
-extern int tg2v_hud_edges;
 extern unsigned tg2v_hud_plane_pixels, tg2v_hud_marker_pixels, tg2v_hud_sprite_pixels;
 int tg2v_hud_region(int x, int side);
 void tg2v_hud_row(const GVDP *v, int line, int ha, int hb, int va, int vb,
@@ -104,12 +102,10 @@ int tg2v_hud_tile(unsigned attr);
 extern int tg2v_last_frame_race;
 extern unsigned tg2v_serial, tg2v_overflow, tg2v_matched_pieces, tg2v_margin_pieces;
 extern int tg2v_mode;
-void tg2v_note_crop_row(int line, const uint32_t *out, int w);
 extern unsigned short tg2v_owners[256];
 extern unsigned tg2v_pa_extend_mask;
 extern int tg2v_pa_extend_left, tg2v_pa_extend_right;
 extern unsigned tg2v_phase_num, tg2v_phase_den;
-extern Picture *tg2v_pictures;
 unsigned tg2v_pixel(const GVDP *v, unsigned base, int x, int y, unsigned *attr);
 void tg2v_plane_a_margins(const GVDP *v, int line, const uint32_t *native,
                             int nw, const uint32_t *pal, uint32_t *out, int w,
@@ -133,7 +129,6 @@ void tg2v_blend_effects(void);
 extern const Scene *tg2v_shown;
 int tg2v_get_hide_overscan(void);
 int tg2v_get_hud_mode(void);
-int tg2v_tiles(int n);
 extern Tg2VideoTopRow tg2v_top_rows[8];
 unsigned tg2v_weather_pixel(const GVDP *v, int line, int nx,
                               int ha, int va, unsigned ba);

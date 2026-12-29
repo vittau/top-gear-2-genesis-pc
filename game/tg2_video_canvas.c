@@ -33,7 +33,7 @@ void tg2v_presentation_clear(void);
 int tg2v_hide_overscan = 1;
 void tg2_video_set_hide_overscan(int on) { tg2v_hide_overscan = on != 0; }
 int tg2v_get_hide_overscan(void) { return tg2v_hide_overscan; }
-int tg2v_hud_edges;
+static int tg2v_hud_edges;
 void tg2_video_set_hud_mode(int edges) { tg2v_hud_edges = edges != 0; }
 int tg2v_get_hud_mode(void) { return tg2v_hud_edges; }
 /* The race picture only uses native lines 8..207. Rows 0..7 are the window
@@ -92,7 +92,7 @@ static int cropped_height(int nh) {
  * (for example on the first race frame, before the wider canvas exists) still
  * raises the flag, so the transition costs one frame, not a squashed picture. */
 int tg2v_highres_wanted;
-int tg2v_canvas_scale(void) {
+static int tg2v_canvas_scale(void) {
     return tg2v_highres_wanted ? tg2_highres_scale() : 1;
 }
 int tg2v_width(int dw, int dh, int nw, int nh) {

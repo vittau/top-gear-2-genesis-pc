@@ -1,7 +1,8 @@
 /* Compose race scanlines and track rows eligible for overscan cropping. */
 #include "tg2_video_internal.h"
 
-int tg2v_synthesizing, tg2v_audit_race_frame;
+int tg2v_synthesizing;
+static int tg2v_audit_race_frame;
 /* The last picture was a qualified single-player race (set on its first row).
  * The presented-height builder and the test provider use it, not a re-check
  * of live RAM at frame end, so 2P split-screen frames stay native. */
@@ -9,7 +10,7 @@ int tg2v_last_frame_race;
 /* Only remove a band that is visibly empty in this exact presented picture:
  * the top rows when the stock window band was blanked, the bottom rows when
  * every one of their rendered pixels is the empty backdrop. */
-void tg2v_note_crop_row(int line, const uint32_t *out, int w);
+static void tg2v_note_crop_row(int line, const uint32_t *out, int w);
 static void render_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
                             uint32_t *out, int w);
 static void render_scanline_1x(const GVDP *v, int line, const uint32_t *native, int nw,
@@ -203,7 +204,7 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
     for (int x = 0; x < w1; ++x)
         for (int k = 0; k < scale; ++k) out[x * scale + k] = row1[x];
 }
-void tg2v_note_crop_row(int line, const uint32_t *out, int w) {
+static void tg2v_note_crop_row(int line, const uint32_t *out, int w) {
     if (line < CROP_TOP) return;              /* counted when the band is blanked */
     if (line < 224 - CROP_BOTTOM) return;
     if (!tg2v_crop_race_ok || !tg2v_crop_bottom_ok) return;

@@ -30,7 +30,7 @@ static RoadGeometry road_geometry(const GVDP *v, int line) {
     return result;
 }
 
-Picture *tg2v_pictures;
+static Picture *tg2v_pictures;
 static unsigned picture_index, picture_key;
 static int capture_picture;
 Picture *tg2v_from_picture, *tg2v_to_picture;

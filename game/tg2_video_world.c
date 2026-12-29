@@ -1,7 +1,7 @@
 /* Extend world planes, windows and HUD elements into widescreen margins. */
 #include "tg2_video_internal.h"
 
-int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
+static int tg2v_tiles(int n) { return n == 1 ? 64 : n == 3 ? 128 : 32; }
 unsigned tg2v_pixel(const GVDP *v, unsigned base, int x, int y, unsigned *attr) {
     int wt = tg2v_tiles(v->reg[16] & 3), ht = tg2v_tiles((v->reg[16] >> 4) & 3);
     unsigned a = tg2_word(v->vram, base + (((y >> 3) & (ht - 1)) * wt + ((x >> 3) & (wt - 1))) * 2);
