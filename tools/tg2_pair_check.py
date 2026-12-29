@@ -81,6 +81,8 @@ def run(args):
     start = 120
     lines, previous = [f'WAIT {start - 1}', f'LOAD_STATE {source / "race.state"}'], 0
     actions = [(e['frame'], e['keys']) for e in data['route']] + [(at, None) for at in args.shots]
+    length = args.frames or data['frames']
+    actions = [a for a in actions if a[0] < length - 1]
     for frame, keys in sorted(actions, key=lambda a: a[0]):
         if frame > previous:
             lines.append(f'WAIT {frame - previous}')
@@ -90,10 +92,7 @@ def run(args):
         else:
             lines.append('RELEASE')
             lines += [f'HOLD {b}' for i, b in enumerate(BUTTON_ORDER) if int(keys, 16) & 1 << i]
-    length = args.frames or data['frames']
-    if length - 1 > previous:
-        lines += [f'WAIT {length - 1 - previous}', f'DUMP_RAM {out / "end.ram"}']
-    lines.append('WAIT 100000')
+    lines += [f'WAIT {length - 1 - previous}', f'DUMP_RAM {out / "end.ram"}', 'WAIT 100000']
     (out / 'route.input').write_text('\n'.join(lines) + '\n')
     (out / 'settings.ini').write_text('[meta]\nsettings_version = 2\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('TG2_', 'GENESIS_'))}
