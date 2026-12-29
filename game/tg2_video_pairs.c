@@ -10,7 +10,14 @@
  *    reach, on lines that both real pictures show (one that has it beside the
  *    native 256 pixels counts as showing it): lines lost, and what ended the
  *    walk of the sprite table there
- * D  an object of a synthesized picture where it was drawn (TG2_PAIR_DRAWN=1)
+ * D  a part of an object where a synthesized picture has it, and whether it
+ *    is the one that stands at the object's place (TG2_PAIR_DRAWN=1)
+ * V  every V-int of a race: the physics' own position, the sky's heading and
+ *    the cars' positions, after that V-int's physics
+ * S  a picture the game has built: the V-int it copied its positions at, and
+ *    those copies
+ * T  a frame on the screen: the two pictures it lies between, and how far
+ * K  the sky of that frame: its two pictures, how far, and the scroll
  * E  a sprite drawn outside the span between its object's two real positions */
 #include "tg2_video_internal.h"
 
@@ -161,8 +168,8 @@ void tg2v_pairs_pieces(const Scene *mixed, int nearer_b) {
         if (drawn < 0) drawn = getenv("TG2_PAIR_DRAWN") != NULL;
         if (drawn && p->part >= 0 && (!i || near->pieces[i - 1].part != p->part)) {
             const ScenePart *part = &near->parts[p->part];
-            fprintf(pair_log(), "D,%llu,%02X,%u,%d,%d,%d\n", (unsigned long long)tg2v_present_frame,
-                    part->kind, part->place, part->nth, part->x + m->x - p->x, part->y + m->y - p->y);
+            fprintf(pair_log(), "D,%llu,%02X,%u,%d,%d,%d,%d\n", (unsigned long long)tg2v_present_frame,
+                    part->kind, part->place, part->nth, part->x + m->x - p->x, part->y + m->y - p->y, part->first == p->part);
         }
     }
     for (unsigned i = 0; i < near->actors.count; ++i) {
@@ -278,5 +285,38 @@ void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b) {
         fprintf(f, ",%u,%u,%u,%u", layer_total[i].checked, layer_total[i].off,
                 layer_total[i].moved, layer_total[i].held);
     fputc('\n', f);
+}
+static void put_cars(FILE *f, unsigned at, unsigned size) {
+    for (unsigned i = 0, n = tg2_word(g_ram, 0x217E) + 1u; i < n && i < 32; ++i)
+        fprintf(f, ",%u", tg2_mem32(0xFF0000u + at + i * size));
+    fputc('\n', f);
+}
+void tg2v_pairs_vint(void) {
+    FILE *f = pair_log();
+    if (!f) return;
+    fprintf(f, "V,%llu,%d,%u,%d", (unsigned long long)tg2v_present_frame, tg2_frame_overdue(),
+            tg2_mem32(0xFF18CA), (int16_t)tg2_word(g_ram, 0x18DE));
+    put_cars(f, 0x053C, 12);
+}
+void tg2v_pairs_built(const Scene *s) {
+    FILE *f = pair_log();
+    if (!f) return;
+    fprintf(f, "S,%u,%llu,%llu,%u,%d", s->serial, (unsigned long long)s->sampled, (unsigned long long)tg2v_present_frame,
+            tg2_mem32(0xFF1946), (int16_t)tg2_word(g_ram, 0x1950));
+    put_cars(f, 0x0478, 8);
+}
+void tg2v_pairs_time(void) {
+    FILE *f = pair_log();
+    if (!f) return;
+    fprintf(f, "T,%llu,%u,%u,%u,%u\n", (unsigned long long)tg2v_present_frame, tg2v_from_picture->scene.serial,
+            tg2v_to_picture->scene.serial, tg2v_phase_num, tg2v_phase_den);
+}
+void tg2v_pairs_sky(int line, unsigned from, unsigned to, unsigned drawn) {
+    static uint64_t done;
+    FILE *f = pair_log();
+    if (!f || done == tg2v_present_frame) return;
+    done = tg2v_present_frame;
+    fprintf(f, "K,%llu,%d,%u,%u,%u,%u,%u,%u,%u\n", (unsigned long long)tg2v_present_frame, line, tg2v_from_picture->scene.serial,
+            tg2v_to_picture->scene.serial, tg2v_phase_num, tg2v_phase_den, from & 511, to & 511, drawn & 511);
 }
 #endif

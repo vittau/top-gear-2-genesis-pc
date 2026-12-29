@@ -106,6 +106,9 @@ int tg2_video_hook(uint32_t pc) {
         return 0;
     }
     if (pc == 0x67EE) {
+        /* The build starts right after a V-int's physics: $88C4 (view), $E1C4
+         * (cars) and $681E..$688C copy every position within its first lines. */
+        building.sampled = tg2v_present_frame;
         building.tunnel.count = 0;
         building.count = building.part_count = 0; building.banner = 0;
         current_actor = current_part = -1; object_open = 0;
@@ -123,6 +126,9 @@ int tg2_video_hook(uint32_t pc) {
             building.sat[i] = g_ram[(src + i) & 65535];
         building.serial = ++tg2v_serial;
         history[tg2v_serial % HISTORY] = building;
+#ifdef GEN_ENABLE_TRACE
+        tg2v_pairs_built(&building);
+#endif
     } else if (pc == 0xB5FA && !tg2_word(g_ram, 0x189E)) {
         unsigned p = g_cpu.A[1] & 0xFFFFFF, header = g_cpu.A[0] & 0xFFFFFF;
         unsigned count = g_cpu.D[7] & 65535;

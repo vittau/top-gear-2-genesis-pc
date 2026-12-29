@@ -475,6 +475,7 @@ static void presentation_begin(const GVDP *v) {
     complete_rows(&ends[0]->scene, &ends[1]->scene, top[0]);
     mix_reverse = 0;
 #ifdef GEN_ENABLE_TRACE
+    tg2v_pairs_time();
     tg2v_pairs_pieces(&mixed_scene, tg2v_phase_num * 2 >= tg2v_phase_den);
     audit_begin();
 #endif
@@ -526,6 +527,9 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
          * guest tick can be repaid sooner. Guest rendering is unaffected. */
         if (tg2v_race60 && nw == 256 && tg2_race_picture(v)) {
             watch_picture();
+#ifdef GEN_ENABLE_TRACE
+            tg2v_pairs_vint();
+#endif
             if (!tg2_frame_overdue()) presentation_begin(v);
         }
     }
@@ -598,6 +602,9 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
     } else if (ga.valid != gb.valid) {
         hs = tg2v_hscroll(source, line, 1); /* horizon/segment boundary: snap row */
     }
+#ifdef GEN_ENABLE_TRACE
+    if (source_py > 448) tg2v_pairs_sky(line, tg2v_hscroll(a, line, 1), tg2v_hscroll(b, line, 1), hs);
+#endif
     unsigned scroll_slot = tg2v_hscroll_slot(row_vdp, line, 1);
     unsigned scroll_saved = tg2_word(row_vdp->vram, scroll_slot);
     put_word(row_vdp->vram, scroll_slot, hs);

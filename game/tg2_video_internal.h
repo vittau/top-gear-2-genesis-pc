@@ -56,6 +56,7 @@ typedef struct {
     Tg2ActorSet actors;
     short sat_piece[64];
     unsigned count, serial, sat_size;
+    uint64_t sampled;           /* the V-int whose positions the game copied */
     unsigned char sat[512];
     /* Start/finish banner ($8A): unclipped edges, native pixels from the
      * screen centre (hook $BA26). */
@@ -158,6 +159,10 @@ void tg2v_pairs_row(const Picture *p, int line);
 void tg2v_pairs_pieces(const Scene *mixed, int nearer_b);
 const Scene *tg2v_mixed_scene(void);
 void tg2v_pairs_sprites(const GVDP *row, int line, int nearer_b);
+void tg2v_pairs_built(const Scene *s);
+void tg2v_pairs_vint(void);
+void tg2v_pairs_time(void);
+void tg2v_pairs_sky(int line, unsigned from, unsigned to, unsigned drawn);
 #endif
 /* 60 fps: hand the farther endpoint to the effects painter. */
 void tg2v_blend_effects(void);
