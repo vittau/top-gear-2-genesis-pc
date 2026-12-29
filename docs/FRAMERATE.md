@@ -86,16 +86,21 @@ lap to lap). `mix_parts()` finds the object with the same place in the other
 picture and moves all its sprites by the interpolated change of its anchor, in
 the sprite table, in the margins and as an N× vector alike. A pole's shaft
 segments and head each follow their own counterpart, and the anchor when the
-pole has changed size. An object that is missing from the other picture, or
-that walks (`$81`, `$86`) and has started again from the other side of the road,
+pole has changed size. A start or finish banner (`$8A`) stands on two columns,
+drawn in turns (`$BB4E..$BB6E`): each part follows its own column's foot. An
+object that is missing from the other picture, or that walks (`$81`, `$86`) and has started again from the other side of the road,
 stays where the nearer picture has it.
 
 Nearest-equal-tile pairing is wrong here: in a row of equal trees, one reaches
 the size level that the next has just left, and was drawn halfway to it for one
 picture. On five tracks, 25-31% of the synthesized pictures had such an object,
-up to 46 px away, and up to 56% when many frames were late. Cars, HUD sprites, messages, flames and dust have no such identity
-and still pair by tile, size and nearest position within 96 px; they no longer
-take a roadside object's sprite as partner.
+up to 46 px away, and up to 56% when many frames were late.
+
+A rival car pairs by its slot in the race's list of cars (`car_slot()`). Its
+record is only one of three liveries, but the slot is always the same car:
+`$DA28..$DA74` keeps each rival behind the one before it. The player's car, HUD
+sprites, messages, flames and dust still pair by tile, size and nearest position
+within 96 px, never with an object's or a rival's sprite.
 
 Four rules keep an object whole between its two positions:
 
@@ -113,7 +118,7 @@ Four rules keep an object whole between its two positions:
   lines off small objects near the horizon for one picture.
 - Whether an object may become an N× vector is decided on the nearer *real*
   picture, not on the moved sprites.
-- Its clip line moves with it.
+- Its clip line moves with it, by fractions of a pixel at N×.
 
 **Late frames.** The runner does not show the picture of an overdue tick, and
 the renderer then skips the 14 MB copy of a new picture. The swap of the two
@@ -128,10 +133,6 @@ takes a whole input script, such as the regression route. `TG2_OVERDUE=7:2` in
 a trace build makes two of every seven frames late.
 `tg2_pair_check.py speed` looks up every drawn position in the physics' own
 record and counts the frames that do not advance by one V-int.
-
-Cars that already have a table entry can still miss a line or two at the
-native edge for one picture: their sprites and margin pieces are paired
-separately.
 
 ## Road topology: continuous geometry versus discrete atlas state
 

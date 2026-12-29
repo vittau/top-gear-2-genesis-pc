@@ -40,8 +40,8 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
   night. The owner found the road visually correct; the audit also fails with
   actors disabled. Compare failing 1×/N× rows before changing a renderer or
   threshold.
-- [High resolution](HIGHRES.md) still needs combined N×/60 fps qualification
-  (S6) and live scale changes (S7). Stage backgrounds are deferred.
+- [High resolution](HIGHRES.md) still needs its performance gates (S8). Stage
+  backgrounds are deferred.
 - [NTSC/scanlines, task 28](tasks/28-ntsc-scanlines.md): owner-paused; the licence
   decision remains a gate before adding Blargg-derived code. Its old patch
   number reservations predate Phase C; use the current patch README if resumed.

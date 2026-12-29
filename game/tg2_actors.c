@@ -1092,7 +1092,7 @@ void tg2_actors_paint(const Tg2ActorCanvas *c, int player) {
         const char *path=getenv("TG2_ACTOR_TRACE"); trace_checked=1;
         if(path && *path) {
             trace=fopen(path,"w");
-            if(trace) fprintf(trace,"frame,index,record,kind,car,level,model,path,x,y,lateral,depth,guest_scale,scale4,projection,size,promoted,fallback,pixels,identity,object,head_top,ground\n");
+            if(trace) fprintf(trace,"frame,index,record,kind,car,level,model,path,x,y,lateral,depth,guest_scale,scale4,projection,size,promoted,fallback,pixels,identity,object,head_top,ground,vector,clip,blocked,left,top,right,bottom\n");
         }
     }
 #endif
@@ -1129,7 +1129,9 @@ void tg2_actors_paint(const Tg2ActorCanvas *c, int player) {
         if (p->head_vector) {
             /* A pole: its shaft, unless it is all head, then the head. */
             if (p->vector) paint_vector(c,p,m,p->vector,0,0);
+            int shaft[4]; memcpy(shaft,p->box,sizeof shaft);
             paint_vector(c,p,&art_cache[p->head],p->head_vector,p->head_mirror,p->head_dy);
+            for (int n=0;n<4 && p->vector;++n) p->box[n]=n<2 ? (int)fmin(p->box[n],shaft[n]) : (int)fmax(p->box[n],shaft[n]);
             ++vector_objects; goto traced;
         }
         if (!a->car) { if (p->vector) ++vector_objects; else ++native_objects; }
@@ -1203,21 +1205,30 @@ void tg2_actors_paint(const Tg2ActorCanvas *c, int player) {
 traced:
         ;
 #ifdef GEN_ENABLE_TRACE
-        if(trace) fprintf(trace,"%llu,%u,%u,%u,%u,%u,%u,%u,%.8f,%.8f,%d,%.8f,%u,%u,%.8f,%.8f,%d,%u,%u,%u,%u,%.4f,%.4f\n",
+        if(trace) fprintf(trace,"%llu,%u,%u,%u,%u,%u,%u,%u,%.8f,%.8f,%d,%.8f,%u,%u,%.8f,%.8f,%d,%u,%u,%u,%u,%.4f,%.4f,%d,%.4f,%u,%d,%d,%d,%d\n",
             (unsigned long long)log_frame,i,a->record,a->kind,a->car,a->level,a->model,a->path,
             a->x,a->y,a->lateral,a->depth,a->scale,a->scale4,a->projection,p->size,p->promoted,a->fallback,p->pixels,a->identity,a->object,
             p->promoted&&p->head>=0?p->drawn_y+(p->head_dy+art_cache[p->head].y0)*p->size*p->draw_scale:0.0,
-            p->promoted?p->drawn_y:0.0);
+            p->promoted?p->drawn_y:0.0, p->promoted && (p->vector || p->head_vector),
+            (double)a->clip,p->native_blocked,p->box[0],p->box[1],p->box[2],p->box[3]);
 #endif
     }
     if (player) paint_flames(c, 0);
 }
 #ifdef GEN_ENABLE_TRACE
+/* The drawings that are not actors, for TG2_PAIR_LOG's N line. */
+void tg2_actors_log(FILE *f) {
+    unsigned drawn=0, flat=0;
+    for (int part=0;part<MESSAGES;++part) drawn+=messages[part].count>0;
+    for (unsigned i=0;i<flame_count;++i) flat+=flames[i].taken && flames[i].art;
+    fprintf(f,",%u,%u,%u,%u,%d,%d,%d,%u,%u",vector_cars,native_cars,vector_objects,native_objects,
+        plane_car.on && plane_car.seen ? 1+(plane_car.h>32)+(plane_car.h>40) : 0,plane_car.unknown && plane_car.seen,jump_car.on,flat,drawn);
+}
 int tg2_actors_json(char *out,int cap) {
     int n=snprintf(out,cap,"[");
     for(unsigned i=0;i<prepared_count && n>0 && n<cap;++i) {
         Prepared *p=&prepared[i]; Tg2Actor *a=&p->actor;
-        n+=snprintf(out+n,cap-n,"%s{\"kind\":%u,\"record\":%u,\"guest_model\":%u,\"model\":%u,\"fallback\":%u,\"promoted\":%d,\"guest\":[%d,%d],\"anchor\":[%.8f,%.8f],\"size\":%.8f,\"clip\":%d,\"first_piece\":%u,\"palette_mask\":%u,\"priority_mask\":%u,\"high\":%u,\"box\":[%d,%d,%d,%d],\"pixels\":%u,\"pieces\":%u,\"inside\":%u,\"matched\":%u,\"position_mismatches\":%u,\"guest_palette_mask\":%u,\"guest_priority_mask\":%u,\"drawn_anchor\":[%.8f,%.8f],\"draw_origin\":%d,\"draw_scale\":%d,\"native_blocked\":%u,\"pole_blocked\":%u,\"pole_overpaint\":%u,\"guest_box\":[%d,%d,%d,%d],\"projection\":%.8f,\"depth\":%.8f,\"car\":%u,\"object\":%u,\"continuous_size\":%d,\"stepped_size\":%.8f,\"compound\":%u,\"height_scale\":%.4f,\"scale\":%u}",
+        n+=snprintf(out+n,cap-n,"%s{\"kind\":%u,\"record\":%u,\"guest_model\":%u,\"model\":%u,\"fallback\":%u,\"promoted\":%d,\"guest\":[%d,%d],\"anchor\":[%.8f,%.8f],\"size\":%.8f,\"clip\":%g,\"first_piece\":%u,\"palette_mask\":%u,\"priority_mask\":%u,\"high\":%u,\"box\":[%d,%d,%d,%d],\"pixels\":%u,\"pieces\":%u,\"inside\":%u,\"matched\":%u,\"position_mismatches\":%u,\"guest_palette_mask\":%u,\"guest_priority_mask\":%u,\"drawn_anchor\":[%.8f,%.8f],\"draw_origin\":%d,\"draw_scale\":%d,\"native_blocked\":%u,\"pole_blocked\":%u,\"pole_overpaint\":%u,\"guest_box\":[%d,%d,%d,%d],\"projection\":%.8f,\"depth\":%.8f,\"car\":%u,\"object\":%u,\"continuous_size\":%d,\"stepped_size\":%.8f,\"compound\":%u,\"height_scale\":%.4f,\"scale\":%u}",
             i?",":"",a->kind,a->record,a->guest_model,a->model,a->fallback,p->promoted,a->gx,a->gy,a->x,a->y,p->size,a->clip,a->first_piece,p->palettes,p->priorities,a->high,p->box[0],p->box[1],p->box[2],p->box[3],p->pixels,p->pieces,p->inside,p->matched,p->position_mismatches,p->guest_palettes,p->guest_priorities,p->drawn_x,p->drawn_y,p->draw_origin,p->draw_scale,p->native_blocked,p->pole_blocked,p->pole_overpaint,p->guest_box[0],p->guest_box[1],p->guest_box[2],p->guest_box[3],a->projection,a->depth,a->car,a->object,p->continuous_size,p->stepped_size,a->compound,a->height_scale,a->scale);
     }
     if(n>0 && n<cap)n+=snprintf(out+n,cap-n,"]");

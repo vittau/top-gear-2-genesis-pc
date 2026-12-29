@@ -136,11 +136,11 @@ static void put_word(unsigned char *p, unsigned a, unsigned x) {
     p[a & 65535] = x >> 8;
     p[(a + 1) & 65535] = x;
 }
-/* How far each scenery part of the nearer picture has moved. An object is
+/* How far each part of the nearer picture has moved. An object is
  * found in the other picture by its place on the track, never by its tiles:
  * in a row of equal trees, one reaches the size the next has just left. A
  * part keeps its own counterpart (a pole's head rises over its shaft); when
- * the object changed size, all of it follows the anchor. An object that is
+ * the object changed size, all of it follows its foot. An object that is
  * not in the other picture stays where the nearer one has it. */
 static struct { short x, y, partner; } part_shift[MAX_PARTS];   /* partner: the same part at any size, or -1 */
 static void mix_parts(const Scene *a, const Scene *b) {
@@ -150,12 +150,12 @@ static void mix_parts(const Scene *a, const Scene *b) {
         for (unsigned j = 0; j < b->part_count && !to; ++j) {
             const ScenePart *q = &b->parts[j];
             if (!tg2v_same_object(q, from)) continue;
-            if (q->first == (int)j) anchor = q;
+            if (tg2v_same_foot(from, b->parts, (int)j)) anchor = q;
             if (q->record != from->record || q->nth != from->nth) continue;
             part_shift[i].partner = (short)j;
             if (q->model == from->model) to = q;
         }
-        if (!to) { from = &a->parts[from->first]; to = anchor; }
+        if (!to) { from = &a->parts[from->foot]; to = anchor; }
         part_shift[i].x = (short)(to ? mix(from->x, to->x) - from->x : 0);
         part_shift[i].y = (short)(to ? mix(from->y, to->y) - from->y : 0);
     }
@@ -174,9 +174,9 @@ static void move_sprite(GVDP *out, unsigned entry, unsigned x, unsigned y) {
     put_word(out->vram, entry, y);
     put_word(out->vram, entry + 6, x);
 }
-/* Scenery moves with its object. Every other sprite (cars, HUD, messages,
- * flames, dust) is matched by tile/size and nearest screen position, never by
- * the SAT allocation index (the game builds that list backwards and culls
+/* Scenery and rivals move with their object. Every other sprite (the player's
+ * car, HUD, messages, flames, dust) is matched by tile/size and nearest screen
+ * position, never by the SAT allocation index (the game builds that list backwards and culls
  * entries). Appearance/disappearance and animation changes keep the older
  * picture. `near` and `far` are the scenes of `out` and `b`. */
 static void mix_sprites(GVDP *out, const GVDP *b, const Scene *near, const Scene *far) {
@@ -358,9 +358,10 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         }
         if(best>=0){
             actor_used[best]=1; Tg2Actor *m=&mixed_scene.actors.actors[i];
-            /* Its clip line is the ground it stands on, or a crest before it. */
-            if(part>=0) m->clip=(short)mix(p->clip,b->actors.actors[best].clip);
             float t=(float)tg2v_phase_num/tg2v_phase_den;if(mix_reverse)t=1-t;
+            /* Its clip line is the ground it stands on, or a crest before it.
+             * It moves with it: a whole pixel hides a distant car. */
+            if(part>=0) m->clip=p->clip+(b->actors.actors[best].clip-p->clip)*t;
             m->x=p->x+(b->actors.actors[best].x-p->x)*t;
             m->y=p->y+(b->actors.actors[best].y-p->y)*t;
             m->continuous=p->continuous+(b->actors.actors[best].continuous-p->continuous)*t;
@@ -391,9 +392,9 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         }
     }
     /* The 1x synthesized SAT rounds piece positions. Derive each actor's
-     * integer reference from its object, or a car's from those same pieces,
-     * then retain the interpolated fraction inside that integer cell, as on
-     * native projection endpoints. */
+     * integer reference from its object, which itself needs no rounding, or
+     * the player's car's from those same pieces, and keep that one inside the
+     * integer cell, as on native projection endpoints. */
     for(unsigned i=0;i<a->actors.count;++i) {
         const Tg2Actor *original=&a->actors.actors[i];
         Tg2Actor *actor=&mixed_scene.actors.actors[i];
@@ -401,7 +402,9 @@ static void mix_pieces(const Scene *a, const Scene *b) {
         if(part>=0) {
             actor->gx=(short)(original->gx+part_shift[part].x);
             actor->gy=(short)(original->gy+part_shift[part].y);
-        } else for(unsigned j=0,found=0;j<a->count && !found;++j) if(a->pieces[j].actor==(int)i) {
+            continue;
+        }
+        for(unsigned j=0,found=0;j<a->count && !found;++j) if(a->pieces[j].actor==(int)i) {
             const Piece *p=&a->pieces[j];
             for(unsigned k=0;k<original->guest_count;++k) {
                 const Tg2ModelPiece *q=&a->actors.pieces[original->guest_first+k];
@@ -688,7 +691,7 @@ void tg2v_scanline(const GVDP *v, int line, const uint32_t *native, int nw,
  * qualified single-player race picture with the scale above 1 is composited
  * taller; menus, 2P split-screen and interlaced pictures (native_h 448) keep
  * the machine's own picture and height. */
-int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
+static int compose_presented(uint32_t *pixels, int stride, int width,
                              int native_w, int native_h) {
     if (pixels && native_h == 224 && (!tg2v_last_frame_race || tg2_highres_scale() <= 1))
         tg2_sky_paint(pixels, stride, width, 1,
@@ -708,6 +711,13 @@ int tg2v_compose_presented(uint32_t *pixels, int stride, int width,
     return tg2_highres_build(tg2v_present_frame, pixels, stride, width, native_w,
                              native_h, crop ? CROP_TOP : 0,
                              crop ? native_h - CROP_BOTTOM : native_h);
+}
+int tg2v_compose_presented(uint32_t *pixels, int stride, int width, int native_w, int native_h) {
+    int height = compose_presented(pixels, stride, width, native_w, native_h);
+#ifdef GEN_ENABLE_TRACE
+    if (native_h == PRESENT_ROWS) tg2v_pairs_finished(pixels, stride, width, height ? height / native_h : 1);
+#endif
+    return height;
 }
 /* Called by the runner once per completed picture, after every native row was
  * produced. Cropping is presentation-only: the bands are dropped from what is

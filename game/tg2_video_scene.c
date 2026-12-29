@@ -9,13 +9,28 @@
 static Scene building, history[HISTORY];
 const Scene *tg2v_shown;
 static int current_actor = -1, current_part = -1;
-/* The scenery behind the projection in progress ($B314). $B04C takes its kind
- * from the track's list; a car ($AFC2) passes through with kind 0. */
+/* The object behind the projection in progress ($B314). $B04C takes the kind of
+ * scenery from the track's list; a car ($AFC2) passes through with kind 0. */
 static int object_open, object_first, object_lateral;
 static unsigned object_place;
+/* The rival being drawn ($A334) by its slot in the picture's list: the only name
+ * a car has, as its record is one of three liveries. Rivals never pass each
+ * other: $DA28..$DA74 keeps every slot behind the one before it. */
+static int car_slot(void) {
+    unsigned position = tg2_mem32(0xFF1884);
+    for (int i = 0; i <= (int)tg2_word(g_ram, 0x217E) && i < 32; ++i)
+        if (tg2_mem32(0xFF0478u + 8u * (unsigned)i) == position) return i;
+    return -1;
+}
 static void object_begin(void) {
-    object_open = (tg2_word(g_ram, 0x187C) & 255) != 0;
     object_first = -1;
+    if (!(tg2_word(g_ram, 0x187C) & 255)) {
+        int slot = tg2_word(g_ram, 0x1878) == tg2_word(g_ram, 0x17D6) || (g_cpu.A[1] & 0xFFFFFF) < 0xFF8E94 ? -1 : car_slot();
+        object_open = slot >= 0;
+        object_place = CAR_PLACE + (unsigned)slot;
+        return;
+    }
+    object_open = 1;
     /* $A094..$A0AA puts the entries at camera * 16 + depth (16.16 rows),
      * always a multiple of four rows. $FF17F4 is the camera in use; it keeps
      * growing from lap to lap. */
@@ -42,6 +57,7 @@ static int object_part(void) {
         .first = (short)object_first, .lateral = (short)object_lateral, .kind = tg2_word(g_ram, 0x187C) & 255,
         .model = g_cpu.D[7] & 255};
     for (int i = object_first; i < index; ++i) part->nth += building.parts[i].record == part->record;
+    part->foot = (short)(part->kind == 0x8A && index > object_first ? object_first + 1 + (part->nth & 1) : object_first);
     return index;
 }
 unsigned tg2v_serial, tg2v_overflow, tg2v_matched_pieces, tg2v_margin_pieces;
@@ -98,7 +114,11 @@ int tg2_video_hook(uint32_t pc) {
     }
     if (pc == 0xB584) {
         current_part = object_part();
-        if (current_actor >= 0) building.actor_part[current_actor] = (short)(current_part < 0 ? -1 : building.parts[current_part].first);
+        if (current_actor >= 0) {
+            building.actor_part[current_actor] = (short)(current_part < 0 ? -1 : building.parts[current_part].first);
+            if (current_part >= 0 && !building.parts[current_part].kind)
+                building.actors.actors[current_actor].identity = building.parts[current_part].place - CAR_PLACE;
+        }
         return 0;
     }
     if (pc == 0x79D6) {
@@ -243,7 +263,8 @@ void tg2v_prepare_actors(const GVDP *v) {
             const Piece *p=&s->pieces[j];++count;
             if(!tg2_actors_piece_expected(&s->actors,a,p->x,p->y,p->attr,p->size))++bad_position;
             int w=(((p->size>>2)&3)+1)*8;
-            if(p->x<256 && p->x+w>0) {
+            /* The game does not list what its cull takes, even if cells reach in. */
+            if(!p->beside && p->x<256 && p->x+w>0) {
                 ++inside;
                 for(unsigned k=0;k<64;++k) if(s->sat_piece[k]==(int)j) {++matched;break;}
             }

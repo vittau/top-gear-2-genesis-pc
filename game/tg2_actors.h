@@ -3,6 +3,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,7 +34,8 @@ typedef struct Tg2Actor {
     unsigned short object;      /* car number or moving-scenery slot         */
     unsigned identity;          /* scenery world depth (16.16), or car slot  */
     unsigned record;
-    short gx, gy, clip;         /* guest integer anchor, first hidden row    */
+    short gx, gy;               /* guest integer anchor                      */
+    float clip;                 /* first hidden row; between two in between  */
     unsigned short first_piece; /* scene piece index when it started (depth) */
     unsigned short scale, scale4;
     unsigned short guest_first, guest_count, model_first, model_count;
@@ -135,6 +137,7 @@ void tg2_actors_objects(unsigned *vector, unsigned *native);
  * frames whose player car is no known drawing, frames of a jump. */
 void tg2_actors_crash(unsigned *crash, unsigned *roll, unsigned *dust, unsigned *native_dust, unsigned *unknown, unsigned *jump);
 /* JSON array of the prepared actors and the last paint's results. */
+void tg2_actors_log(FILE *f);
 int tg2_actors_json(char *out, int capacity);
 int tg2_actors_stats_json(char *out, int capacity);
 
