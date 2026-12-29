@@ -78,7 +78,7 @@ they reply. The window screenshot used in the form is
 
 Render races above 224p in our renderer. This would also give the
 "Internal resolution" option a real meaning; it now drives the experimental
-1×..4× race renderer (default 1×, restart required).
+1×..4× race renderer (default 1×, applies at the next race start).
 - **Road:** redraw the road from the game's own per-line parameters (curve,
   hill, scale and stripe phase) at N× resolution, instead of upscaling the
   224-line raster. Sub-line interpolation also helps the 60 fps frames.

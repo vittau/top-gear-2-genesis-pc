@@ -25,8 +25,8 @@ The latest release is [v0.8.3](../release/v0.8.3.md). See
 
 - The owner has played Linux, Steam Deck and Apple Silicon macOS. Windows
   and Intel macOS still need playtests, including the Windows settings fix.
-- High resolution: full N× + 60-fps qualification is S6; live scale switching
-  is S7 (a change applies on the next launch).
+- High resolution: full N× + 60-fps qualification is S6. A resolution change
+  applies at the next race start, not inside a running race.
 - Menus, the shop and the results screens are shown in their original width,
   centred.
 - Saving is unavailable on password and new-game setup screens.

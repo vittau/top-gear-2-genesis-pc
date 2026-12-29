@@ -310,7 +310,7 @@ saved to `settings.ini`:
 | Hide overscan | On (crops the empty top/bottom race bands), Off | On |
 | Race sound | Sound effects, Music, Both | Sound effects |
 | Music volume, SFX volume | 0–100 % of the original mix | 100 % |
-| Internal resolution (experimental) | 1× (off), 2×, 3×, 4×; applies on the next launch | 1× |
+| Internal resolution (experimental) | 1× (off), 2×, 3×, 4×; applies at the next race start | 1× |
 | Sky gradients (Mods) | On, Off | Off |
 | Alternate title music (Mods) | On, Off | Off |
 | Diagnostics (bug report) | On, Off | Off |

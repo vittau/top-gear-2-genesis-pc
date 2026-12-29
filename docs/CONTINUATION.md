@@ -17,7 +17,7 @@ Earlier release notes:
 
 S3, S4, continuous actor growth and the road smoothing were owner-approved;
 they are not unfinished assignments. Internal resolution defaults to 1×;
-2×/3×/4× remains experimental and requires a restart. Stage backgrounds and
+2×/3×/4× remains experimental; a change applies at the next race start. Stage backgrounds and
 two-player races retain native detail. The owner has played Linux, Apple Silicon macOS
 and the Deck tarball, and confirmed on 2026-12-22 that Deck performance and
 the RT/LT triggers are fine; Windows/Intel macOS still lack an owner playtest.
