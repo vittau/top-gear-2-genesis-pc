@@ -35,7 +35,7 @@ macOS (Apple Silicon and Intel).
 
 - **True 60 fps races.** The original draws about 30 new race pictures per
   second. This mode presents 60, while gameplay, physics and lap times stay
-  identical to the original. The cost is 50 ms of extra display latency, and
+  identical to the original. The cost is 33 to 50 ms of extra display latency, and
   you can turn it off.
 
 - **Higher internal resolution (experimental).** At 2×, 3× or 4× the road
@@ -311,6 +311,7 @@ saved to `settings.ini`:
 | Race sound | Sound effects, Music, Both | Sound effects |
 | Music volume, SFX volume | 0–100 % of the original mix | 100 % |
 | Internal resolution (experimental) | 1× (off), 2×, 3×, 4×; applies at the next race start | 1× |
+| V-SYNC (Video) | On (no tearing, about two frames of extra input delay), Off | Off |
 | Sky gradients (Mods) | On, Off | Off |
 | Alternate title music (Mods) | On, Off | Off |
 | Diagnostics (bug report) | On, Off | Off |

@@ -31,8 +31,9 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Lag spikes on the Steam Deck at 4× — fixed in v0.8.2, waiting for the owner's
-  check on the Deck** (2026-12-24). v0.8.x could show almost no
+- **Stutters on the Steam Deck at 4×.** The owner played the build of 2026-12-29:
+  much steadier, not free of stutters; when they happen is not known yet. The big lag
+  spikes were fixed in v0.8.2: v0.8.x could show almost no
   pictures once a frame cost more than 16.7 ms. Causes, measurements and what is
   left: [HIGHRES.md §19](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24).
 - [Ayers Rock road audit, task 41](tasks/41-ayers-road-audit.md): low-priority

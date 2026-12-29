@@ -15,7 +15,7 @@ The latest release is [v0.8.3](../release/v0.8.3.md). See
 | Sky gradients | Optional, off by default. | [Skies](tasks/42-gradient-skies.md) |
 | 60 fps | Interpolated race pictures with stock simulation. | [Frame rate](FRAMERATE.md) |
 | Audio | RACE SOUND offers effects, music or BOTH. Separate Music and SFX faders work in all modes. Alternate title music is optional. | [Audio](AUDIO.md) |
-| Pacing | Overdue frames can skip interpolation. The v0.8.2 fix for slow hosts awaits a Deck check at 4×. | [Performance](PERFORMANCE.md), [slow hosts](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24) |
+| Pacing | Overdue frames can skip interpolation. On the Deck at 4× the owner found the build of 2026-12-29 much steadier, with some stutters left. V-SYNC is optional, off by default. | [Performance](PERFORMANCE.md), [slow hosts](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24) |
 | Cheats | Pick a race, difficulty, money, upgrades and paints. Press APPLY CHEAT twice to arm the next race. | [Cheats](tasks/43-cheats-page.md) |
 | Save states | Nine slots, state browser and rewind. Saves between races wait for the next race start. | [Validation](VALIDATION.md) |
 | Settings | Launcher and in-game menu (Esc or Back+RB). Diagnostics are off by default. | [Options](RELEASING.md) |
@@ -25,12 +25,12 @@ The latest release is [v0.8.3](../release/v0.8.3.md). See
 
 - The owner has played Linux, Steam Deck and Apple Silicon macOS. Windows
   and Intel macOS still need playtests, including the Windows settings fix.
-- High resolution: full N× + 60-fps qualification is S6. A resolution change
-  applies at the next race start, not inside a running race.
+- High resolution: performance gates per platform are open (S8). A resolution
+  change applies at the next race start, not inside a running race.
 - Menus, the shop and the results screens are shown in their original width,
   centred.
 - Saving is unavailable on password and new-game setup screens.
 - A loaded 2P race has only been shown resuming under the game's PAUSE.
-- 60 fps adds 50 ms of display latency.
+- 60 fps adds 33 to 50 ms of display latency, and V-SYNC about two frames more.
 
 [History: the road to v0.1.0](history/status-v0.1.0.md)
