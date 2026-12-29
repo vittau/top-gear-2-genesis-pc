@@ -262,7 +262,8 @@ void tg2v_prepare_actors(const GVDP *v) {
             const Piece *p=&s->pieces[j];++count;
             if(!tg2_actors_piece_expected(&s->actors,a,p->x,p->y,p->attr,p->size))++bad_position;
             int w=(((p->size>>2)&3)+1)*8;
-            if(p->x<256 && p->x+w>0) {
+            /* The game does not list what its cull takes, even if cells reach in. */
+            if(!p->beside && p->x<256 && p->x+w>0) {
                 ++inside;
                 for(unsigned k=0;k<64;++k) if(s->sat_piece[k]==(int)j) {++matched;break;}
             }
