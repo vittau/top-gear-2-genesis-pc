@@ -63,18 +63,18 @@ renderer) and adapt it. Don't copy its game-specific addresses.
 - One runtime instance at a time. Kill the previous one before relaunching.
 - Run headless/TCP probes. Don't steal the desktop with windows unless the
   task asks for it.
-- Tools live in `~/tools` (cmake 4.1.2, ninja), linked into `~/.local/bin`.
+- Linux tools live in `~/tools` (cmake 4.1.2, ninja), linked into `~/.local/bin`.
   There is no passwordless sudo. Ask before anything that needs it.
 - Commit often in small, described commits and push your branch to origin. Never commit ROM-derived artifacts.
   The one exception (owner-approved): a few curated screenshots for the README and docs, as PNGs in
   `docs/images/`. Never add bulk captures, frame dumps or audio rips.
 - Commit identity: `Vitor Machado <2932830+vittau@users.noreply.github.com>`. It's set in this repo's git config, so don't override it. Never put a personal e-mail in commits, patches (`git format-patch` `From:` headers) or docs.
 
-## Machine resources (5.7 GiB RAM, 8 threads)
+## Machine resources
 
-This laptop has only **5.7 GiB of RAM**. On 2026-11-06 systemd-oomd killed
-the whole Orca session (77 processes), including every worker, during
-parallel builds and a 1.3 GB in-memory WAV analysis.
+Current Mac: Apple A18 Pro, 6 cores, 8 GB RAM. For Python 3.11+ use
+`/opt/homebrew/bin/python3.14`. On the Linux laptop (5.7 GiB, 8 threads),
+parallel builds and a 1.3 GB WAV analysis cost the Orca session on 2026-11-06.
 
 - Builds use **at most 3 jobs** (`JOBS=3 tools/build-linux.sh`, `ninja -j3`).
 - Wrap every build and every heavy analysis in the shared machine-wide lock:
@@ -89,12 +89,10 @@ parallel builds and a 1.3 GB in-memory WAV analysis.
 - The coordinator runs at most two workers at once, and never two that both
   build heavily at the same time.
 
-## CI budget (GitHub Free, private repo)
+## CI policy
 
-The owner does not pay for GitHub. The private repo gets **2000 Actions
-minutes/month**, and macOS minutes count **10x** and Windows **2x**. A full
-3-platform run costs roughly 15x a Linux-only run. Running every push burned
-the monthly quota on 2026-11-06.
+Standard runners on this public repo do not use the private Actions quota.
+The owner keeps CI for validation and releases.
 
 - CI **never** runs on ordinary pushes or pull requests. `build.yml` runs
   only on manual `workflow_dispatch` (default `platforms=linux`) and on
@@ -112,8 +110,6 @@ the monthly quota on 2026-11-06.
   that holds only finished, owner-accepted work: start it from the last release
   tag and bring in the fixes, or wait until the WIP is finished and accepted.
   Manual `build.yml` runs for testing are fine; they create no release.
-- If the quota is exhausted, wait for the monthly reset. Don't work around
-  it, e.g. with new repos or accounts.
 
 ## Reporting
 
@@ -123,6 +119,6 @@ paths, dispatch-miss counts. Say plainly what is verified and what isn't.
 ## Distribution targets
 
 - Release targets: Windows x64, Linux x86_64 (including Steam Deck / SteamOS / Gamescope with controller-only operation), and macOS on Apple Silicon and Intel.
-- Build Linux releases against an older glibc than this host's 2.44; bundle or statically link SDL2 and avoid dependencies on host installation paths. This workstation build is development evidence, not a qualified release artifact.
+- Build Linux releases against an older glibc than the Linux laptop's 2.44; bundle or statically link SDL2 and avoid dependencies on host installation paths. This workstation build is development evidence, not a qualified release artifact.
 - Zero setup: users place their ROM next to the executable and launch it. Search the executable directory and working directory by content for CRC32 `BD3074D2`, regardless of filename or extension; show a clear message or launcher picker only when no match exists. Deck users must not need terminal commands.
 - Releases contain prebuilt native code; users never build or run a generator. Generated C, ROMs, dumps and save states stay out of git and release payloads.

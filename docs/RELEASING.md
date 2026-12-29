@@ -2,7 +2,7 @@
 
 `.github/workflows/build.yml` builds the three distribution targets and
 publishes downloadable artifacts. It runs only on a manual dispatch or a `v*`
-release tag (see [CI cost control](#ci-cost-control)):
+release tag (see [CI policy](#ci-policy)):
 
 | Artifact | Runner | Payload |
 |---|---|---|
@@ -69,14 +69,10 @@ publish the `.zip`, which keeps `TG2Recomp.app` runnable.
    desktop runtime libraries), and repeats both smoke runs on the downloaded
    payload.
 
-Pull requests from forks are skipped: GitHub does not expose repository
-secrets to fork PRs, so the private ROM (and therefore C generation) is not
-available. Branch PRs in this repository build normally.
+## CI policy
 
-## CI cost control
-
-The owner does not pay for GitHub Actions, so CI never runs on ordinary pushes
-or pull requests (AGENTS.md, "CI budget"):
+Standard runners are free for this public repository. By owner policy,
+ordinary pushes and pull requests never run CI (see `AGENTS.md`).
 
 | Event | Jobs |
 |---|---|
@@ -86,8 +82,7 @@ or pull requests (AGENTS.md, "CI budget"):
 | Push of a `v*` tag | full matrix + draft release job |
 
 Validate locally first. Use `platforms=all` only for a release candidate or a
-change to platform-specific code. Concurrency keeps `cancel-in-progress`, so a
-superseded run stops instead of billing twice.
+change to platform-specific code. Superseded runs are cancelled.
 
 ## Packaging verification status
 
