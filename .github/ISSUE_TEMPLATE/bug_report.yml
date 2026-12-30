@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in the game, the launcher or the options menu doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't attach ROMs or save states.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It's in `BUILD-INFO.txt`, next to the game (on macOS inside the app, under `Contents/Resources`).
+      placeholder: v0.8.5
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - Steam Deck
+        - Linux
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - GitHub release
+        - RecompLauncher
+        - Quiver Launcher
+        - Built from source
+        - Other
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Say what you expected too. Screenshots or a short video help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a race in ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Graphics card and controller
+      placeholder: RTX 3070 Ti, Xbox controller
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings
+      description: Paste your `settings.ini`, or list the options you changed. Remove any personal folder names first.
+      render: ini
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Normal play writes no logs. Turn on **Mods → Diagnostics (bug report)**, quit, start the game again and reproduce the problem. Then attach the log files here and turn the option back off.
