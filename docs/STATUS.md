@@ -23,8 +23,9 @@ The latest release is [v0.8.5](../release/v0.8.5.md). See
 
 ## Known limitations
 
-- The owner has played Linux, Steam Deck and Apple Silicon macOS. Windows
-  and Intel macOS still need playtests, including the Windows settings fix.
+- The owner has played Linux, Steam Deck and Apple Silicon macOS, and players
+  report that Windows runs well. Intel macOS still needs a playtest, and the
+  Windows settings fix (v0.7.1) still needs a confirmation.
 - High resolution: performance gates per platform are open (S8). A resolution
   change applies at the next race start, not inside a running race.
 - Menus, the shop and the results screens are shown in their original width,

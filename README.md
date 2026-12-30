@@ -87,10 +87,10 @@ macOS (Apple Silicon and Intel).
 
 With every option off, the picture is byte-identical to the original game.
 
-It has been played on Linux (x86_64), macOS (Apple Silicon) and the Steam
-Deck. Windows and macOS on Intel are built in CI and pass headless smoke
-tests, but they still need play on real hardware; treat those builds as
-release candidates until they are. See [docs/STATUS.md](docs/STATUS.md) for the current state and
+It has been played on Windows, Linux (x86_64), macOS (Apple Silicon) and the
+Steam Deck. macOS on Intel is built in CI and passes headless smoke tests, but
+it still needs play on real hardware; treat that build as a release candidate
+until then. See [docs/STATUS.md](docs/STATUS.md) for the current state and
 [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next.
 
 ### Widescreen

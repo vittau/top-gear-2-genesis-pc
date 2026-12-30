@@ -32,9 +32,9 @@ accept any RGB colour.
 
 | Group | Item | Summary | Spec |
 |---|---|---|---|
-| Pending from v0.1.0 | [Real-device checks](#real-device-checks) | Play Windows and Intel macOS on real hardware. Linux, Apple Silicon and the Steam Deck are done. | |
+| Pending from v0.1.0 | [Real-device checks](#real-device-checks) | Play Intel macOS on real hardware. Linux, Apple Silicon and the Steam Deck are done; players report that Windows runs well. | |
 | Pending from v0.1.0 | [Quiver Launcher listing](#quiver-launcher-listing) | Done: listed (owner, 2026-12-29). | |
-| Pending from v0.1.0 | [RecompLauncher support](#recomplauncher-support) | Listed since 2026-11-11. Setup file ready for the next release; page art and text to correct. | |
+| Pending from v0.1.0 | [RecompLauncher support](#recomplauncher-support) | Listed since 2026-11-11. Done: setup file shipped since v0.8.4, page corrected on 2026-12-30. | |
 | Visual | [High-resolution rendering](#high-resolution-rendering) | Road, background, actors and poles shipped (experimental). S5 (HUD/effects/tunnels) and vector cars ([task 47](tasks/47-highres-cars.md)) are on `main`, and so are crash poses, jumps and wheel dust ([task 48](tasks/48-highres-crash-dust.md)). Messages, objects and poles are vectors too ([task 49](tasks/49-highres-objects-messages.md)). Stage backgrounds stay native for now (a large job, owner 2026-12-23). Next: S6 (60-fps qualification) and S7 (live scale). | [46](tasks/46-highres-s5.md) |
 | Visual | [NTSC filter and scanlines](#ntsc-filter-and-scanlines) | Blargg composite filter (`md_ntsc`) and *Animal Well*-style scanlines, with presets. **Paused (owner, 2026-11-09).** | [28](tasks/28-ntsc-scanlines.md) |
 | Visual | [HD menus, fonts and HUD pack](#hd-menus-fonts-and-hud-pack) | Optional replacement pack of faithful HD redraws, keyed by the original tiles. | |
@@ -60,8 +60,9 @@ Out of scope (owner): save states on the password screen.
 
 Linux, Apple Silicon macOS and the Steam Deck (Gamescope, controller only, with
 the RT/LT triggers) have been played by the owner; on 2026-12-22 he confirmed
-the Deck's performance and the triggers. Windows and Intel macOS only have CI
-headless smoke tests. A Windows player reported the v0.7.0 settings bug (#4);
+the Deck's performance and the triggers. Windows has been played by users:
+on 2026-12-30, 6 of the 7 Windows reports on RecompLauncher said it runs great.
+Intel macOS only has CI headless smoke tests. A Windows player reported the v0.7.0 settings bug (#4);
 the v0.7.1 fix still needs a confirmation from a Windows machine.
 
 ### Quiver Launcher listing
