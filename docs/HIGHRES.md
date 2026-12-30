@@ -2156,3 +2156,38 @@ in the N× presentation code; the fixes leave every shown pixel as it was.
 The Deck itself is not measured yet. What is left for a slow host: the 60 fps
 history copies the whole 64 KiB VDP state for each of 224 rows of a new picture,
 and everything runs on one thread.
+
+## 20. The road beyond the headlights (2026-12-30)
+
+At night the owner saw a blocky road at 4×. Only the lit part was redrawn.
+
+**The dark atlas.** Beyond the headlights the game takes its rows from templates 3
+and 4 (atlas Y 288–431), which hold other art in night races: nibble 5 fills both
+verge and asphalt, and five loose marks of nibble 6 stand for the two borders and the
+three lane marks. The row model walked out from the seam while it saw road nibbles, so
+it took the centre mark for the whole road and left the other four on their native
+steps. A row whose exterior is nibble 5 (`tg2_road_marks_only`) now takes its
+silhouette from the outermost marks.
+
+**Where the headlights end.** Dark row `k'` is exactly as wide as lit row `2k'+1`
+(all 14 rows shown with marks in Athens), but the emitter shows it in place of
+rows `2k'-1` and `2k'`. The dark road is therefore authored 1–2 px too wide on each
+side. Fitting it apart from the lit road made the step worse on hills. Now:
+
+- `dark_narrow` takes the mean 1.5 lit rows back off, about the seam;
+- `light_joins` keeps both parts in one band, so one fit crosses the light edge;
+- `same_structure` pairs the marks of both atlases, so the lane marks cross it too.
+
+| Sideways step at the light edge, native px (right border) | Mean | Largest |
+|---|---:|---:|
+| Separate fits: Athens / Canterbury | 1.64 / 1.56 | 6.2 / 6.3 |
+| One fit: Athens / Canterbury at 60 fps | 0.04 / 0.03 | 3.0 / 0.6 |
+
+The N× road audit passes on Athens, on Canterbury at 60 fps and on Bordeaux (day; it
+never uses the dark rows), all at 4×, with empty manifests. The audit measures dark
+rows against their narrowed position, and cannot check their stripe centres because
+verge and asphalt share a colour. The boot hashes at 1× are unchanged. The owner
+played it on macOS at 4× and 60 fps and accepted it.
+
+Reproduce with `tools/check_highres.py drive --track canterbury --scale 4 --race60`
+(also `athens`). `TG2_ROAD_REJECT` prints `D` for a dark row that was redrawn.

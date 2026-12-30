@@ -84,9 +84,17 @@ typedef struct Tg2RowState {
  * verge, with a lane mark on the seam. Most races use verge 15, asphalt 14,
  * lane 13; Frankfurt's atlas (task 44) uses verge 14, asphalt 13, lane 12.
  * `exterior` is the nibble at the atlas row's far ends, which no road
- * template reaches; it selects the variant. */
+ * template reaches; it selects the variant.
+ *
+ * Night races draw the road beyond the headlights from templates 3/4 with
+ * other art: exterior 5 also fills the road, and only five marks of nibble 6
+ * (the two borders and three lane marks) stand out of it. The outermost marks
+ * are the road's silhouette there (tg2_road_marks_only). */
 static inline unsigned tg2_road_asphalt(unsigned exterior) {
     return exterior == 14 ? 13u : 14u;
+}
+static inline int tg2_road_marks_only(unsigned exterior) {
+    return exterior == 5;
 }
 static inline int tg2_road_nibble(unsigned nibble, unsigned asphalt) {
     return nibble == 6 || nibble == asphalt || nibble == asphalt - 1;

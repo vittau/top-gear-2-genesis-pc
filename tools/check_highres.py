@@ -646,6 +646,9 @@ TRACKS = {
     'canada': dict(country=2, stage=0, note='a dry second track with its own atlas'),
     'ayers-rock': dict(country=0, stage=0, slot=1,
                        note='Australasia race 2 (index 1); stage is difficulty, not slot'),
+    # Night races: beyond the headlights the road is five loose marks.
+    'canterbury': dict(country=0, stage=0, slot=2, note='Australasia race 3 (index 2), night'),
+    'athens': dict(country=6, stage=0, note='Greece race 1 (index 24), night'),
     # Germany slot 3: index 22, descriptor $01C8DC, the fog class (bit 3 of the
     # race flags). Task 44: the owner saw it fall back to a native road at 4x.
     'frankfurt': dict(country=5, stage=0, slot=2,

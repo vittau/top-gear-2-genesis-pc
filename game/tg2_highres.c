@@ -233,10 +233,22 @@ static int road_runs(const GVDP *v, const Tg2RowState *r, int py, RoadRuns *runs
     }
 #endif
     runs->count = runs->first = runs->last = runs->valid = 0;
-    unsigned asphalt = tg2_road_asphalt(texel[0] & 15);
+    int marks_only = tg2_road_marks_only(texel[0] & 15);
+    unsigned asphalt = marks_only ? texel[0] & 15u : tg2_road_asphalt(texel[0] & 15);
     runs->asphalt = (unsigned char)asphalt;
     int l = 0, rr = 0, found = 0;
-    if (tg2_road_nibble(texel[256] & 15, asphalt)) {
+    if (marks_only) {
+        /* The fill between the marks is the exterior's own texel, so the walk
+         * from the seam below would stop at the centre mark and leave the
+         * other four on their native steps. Take the outermost marks. */
+        for (int x = -256; x < 256; ++x)
+            if ((texel[256 + x] & 15) == 6) {
+                if (!found) l = x;
+                rr = x;
+                found = 1;
+            }
+        if (found && (texel[256] & 15) == 6) found = 2;
+    } else if (tg2_road_nibble(texel[256] & 15, asphalt)) {
         for (l = 0; l > -256 && tg2_road_nibble(texel[256 + l - 1] & 15, asphalt); --l) {}
         for (rr = 0; rr < 255 && tg2_road_nibble(texel[256 + rr + 1] & 15, asphalt); ++rr) {}
         found = 2;
@@ -388,6 +400,7 @@ static int road_centre(unsigned scroll) {
  * re-projecting a newer guest frame over a captured/interpolated picture. */
 typedef struct {
     int painted, band, centre;
+    double narrow;                  /* authored atlas x -> perspective x */
     double raw_l, raw_r, fit_l, fit_r;
     double edge[ROAD_MAX_RUNS + 1]; /* fitted colour boundaries, canvas x */
 } RoadRow;
@@ -400,6 +413,35 @@ static int road_row_k(int line) {
 
 static int road_row_py(int line) {
     return (line + s_rows[line].vsram[1]) & 511;
+}
+
+static int marks_only_row(int line) {
+    return tg2_road_marks_only(s_runs[line].asphalt);
+}
+
+/* The dark night atlas holds one row for every two of the lit one: its row k'
+ * is exactly as wide as lit row 2k'+1 (every measured row), but the game's
+ * emitter shows it where lit rows 2k'-1 and 2k' belong (far = ((base+d7)>>1)
+ * - d7 + $120, tg2_road_phase.c). So the dark road is authored 1..2 lit rows
+ * too wide, and steps sideways where the headlights end. Lit half widths grow
+ * by about 1.21 px a row; take the mean 1.5 rows back off. */
+#define LIT_ROW_GROWTH 1.21
+static double dark_narrow(const RoadRuns *r) {
+    double half = (r->start[r->last + 1] - r->start[r->first]) * 0.5;
+    double narrow = half > 0 ? 1.0 - 1.5 * LIT_ROW_GROWTH / half : 1.0;
+    return narrow > 0.5 ? narrow : 0.5;
+}
+
+/* Where a road boundary belongs before the fit, in whole pixels like the art. */
+static double road_edge(int line, int run) {
+    return s_road[line].centre + round(s_road[line].narrow * s_runs[line].start[run]);
+}
+
+/* Is the dark road above the headlights the same surface as this lit row? */
+static int light_joins(int above, int line) {
+    return marks_only_row(above) && !marks_only_row(line) &&
+           road_family(road_row_py(above)) == 1 && road_family(road_row_py(line)) == 0 &&
+           abs(2 * road_row_k(above) - road_row_k(line)) <= 8;
 }
 
 static int same_structure(const RoadRuns *a, const RoadRuns *b);
@@ -436,8 +478,7 @@ static void fit_band(int lo, int hi) {
         }
         for (int k = 1; k <= r->last-r->first; ++k) {
             for (int y = first; y <= last; ++y)
-                raw[y-first] = seen[y-lo] ? s_road[y].centre +
-                    s_runs[y].start[s_runs[y].first+k] : 0;
+                raw[y-first] = seen[y-lo] ? road_edge(y, s_runs[y].first+k) : 0;
             tg2_road_fit(raw, seen+first-lo, last-first+1, fit);
             for (int y = first; y <= last; ++y)
                 if (seen[y-lo]) s_road[y].edge[s_runs[y].first+k] = fit[y-first];
@@ -451,12 +492,12 @@ static void fit_band(int lo, int hi) {
          * a quarter of every authored run, without shifting colours/phase. */
         double amount = 1;
         for (int k = r->first; k <= r->last; ++k) {
-            double gap = r->start[k+1]-r->start[k];
+            double gap = road_edge(y, k+1)-road_edge(y, k);
             double change = m->edge[k+1]-m->edge[k]-gap;
             if (change < -0.75*gap) amount = fmin(amount, -0.75*gap/change);
         }
         for (int k = r->first; k <= r->last+1; ++k) {
-            double own = m->centre+r->start[k];
+            double own = road_edge(y, k);
             m->edge[k] = own + amount*(m->edge[k]-own);
         }
         m->fit_l = m->edge[r->first];
@@ -474,14 +515,17 @@ static void model_road(int origin, int native_h) {
         if (!m->painted)
             continue;
         m->centre = origin + road_centre(r->hscroll[1]);
-        m->raw_l = m->centre + s_runs[y].start[s_runs[y].first];
-        m->raw_r = m->centre + s_runs[y].start[s_runs[y].last + 1];
+        m->narrow = marks_only_row(y) ? dark_narrow(&s_runs[y]) : 1.0;
+        m->raw_l = road_edge(y, s_runs[y].first);
+        m->raw_r = road_edge(y, s_runs[y].last + 1);
         /* A new band starts where the road is not continuous with the row
          * above: another pair family, or a jump in the atlas row no single
-         * surface produces (a crest hiding part of the road). */
+         * surface produces (a crest hiding part of the road). The end of
+         * the headlights changes the family but not the surface. */
         int joined = y > 0 && s_road[y - 1].painted &&
-                     road_family(road_row_py(y)) == road_family(road_row_py(y - 1)) &&
-                     abs(road_row_k(y) - road_row_k(y - 1)) <= 8;
+                     (light_joins(y - 1, y) ||
+                      (road_family(road_row_py(y)) == road_family(road_row_py(y - 1)) &&
+                       abs(road_row_k(y) - road_row_k(y - 1)) <= 8));
         m->band = joined ? s_road[y - 1].band : ++band;
     }
     for (int y = 0; y < native_h; ++y) {
@@ -501,9 +545,14 @@ static void model_road(int origin, int native_h) {
 static int same_structure(const RoadRuns *a, const RoadRuns *b) {
     if (a->last - a->first != b->last - b->first)
         return 0;
-    for (int i = 0; i <= a->last - a->first; ++i)
-        if ((a->index[a->first + i] & 15) != (b->index[b->first + i] & 15))
+    /* Dark and lit night rows show the same marks in other nibbles: border
+     * and lane are both 6 in the dark atlas. Compare mark against fill. */
+    int light = tg2_road_marks_only(a->asphalt) != tg2_road_marks_only(b->asphalt);
+    for (int i = 0; i <= a->last - a->first; ++i) {
+        unsigned ka = a->index[a->first + i] & 15, kb = b->index[b->first + i] & 15;
+        if (light ? (ka == a->asphalt) != (kb == b->asphalt) : ka != kb)
             return 0;
+    }
     return 1;
 }
 
@@ -738,7 +787,7 @@ static void nx_audit_write(uint64_t frame, int scale, int w1, int native_w) {
         if (!m->painted) continue;
         const RoadRuns *r = &s_runs[y];
         for (int k = r->first; k <= r->last+1; ++k) {
-            double own = m->centre+r->start[k];
+            double own = road_edge(y, k);
             fprintf(f, "%d,%d,%d,%d,%d,%.9f,%.9f\n", y, m->band, k-r->first,
                     k ? r->index[k-1]&15 : -1, k < r->count ? r->index[k]&15 : -1,
                     own, m->edge[k]);
@@ -890,8 +939,10 @@ static void paint_road_row(int src, int j, int scale, int w1, int native_w,
         a->py = road_row_py(src);
         a->neighbour = interpolate ? nb - src : 0;
         a->band = m->band;
-        a->own_l = (int32_t)own_l;
-        a->own_r = (int32_t)own_r;
+        /* What the fit is bounded around: the authored edge, narrowed to the
+         * lit road's width on dark night rows (road_edge). */
+        a->own_l = (int32_t)m->raw_l;
+        a->own_r = (int32_t)m->raw_r;
         a->nb_l = interpolate ? (int32_t)s_road[nb].raw_l : a->own_l;
         a->nb_r = interpolate ? (int32_t)s_road[nb].raw_r : a->own_r;
         a->el_x256 = (int32_t)floor(el * 256.0 + 0.5);
@@ -1091,7 +1142,8 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
     /* TG2_ROAD_REJECT=<path>: one line per built picture, one code per
      * native row: S stale capture, N no road template, E no road texel,
      * a..p the seam texel's nibble when it is not road, B too many runs,
-     * P painted (Q painted from the verge-14 atlas). Painted rows then list
+     * P painted (Q from the verge-14 atlas, D from the marks-only night
+     * atlas). Painted rows then list
      * "line:terrain/road" columns inside the native window. Trace only. */
     static FILE *reject;
     static int reject_checked;
@@ -1116,7 +1168,8 @@ int tg2_highres_build(uint64_t frame, uint32_t *pixels, int stride, int width,
 #ifdef GEN_ENABLE_TRACE
         if (reject) {
             char c = s_row_serial[src] != s_serial ? 'S' :
-                     road ? (s_runs[src].asphalt == 14 ? 'P' : 'Q') : s_reject[src];
+                     road ? (s_runs[src].asphalt == 14 ? 'P' :
+                             s_runs[src].asphalt == 13 ? 'Q' : 'D') : s_reject[src];
             reject_codes[src] = c ? c : '?';
             if (road) {
                 int lo = (int)floor(s_road[src].fit_l), hi = (int)ceil(s_road[src].fit_r);
