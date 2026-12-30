@@ -76,11 +76,13 @@ The game has [a page](https://recomplauncher.com/game/top-gear-2-genesis-pc) on
 recomplauncher.com since 2026-11-11, fed by our GitHub releases.
 
 - `recomplauncher.json` gives players one-click setup, options on the game's
-  page and save backups. It reaches them with the next release (see
-  [RELEASING.md](RELEASING.md#recomplauncher)). Not tried in the launcher yet.
-- The page shows the Super Nintendo box as its cover, and its description and
-  dates look like another version's. Correcting them needs the owner's
-  developer account there (created 2026-12-29, waiting for approval).
+  page and save backups. In every package since v0.8.4 (see
+  [RELEASING.md](RELEASING.md#recomplauncher)), and the page shows it as read.
+  We have not tried it in the launcher ourselves yet.
+- The owner is a verified developer there since 2026-12-30. The cover is now a
+  Genesis one, and the feature list, tags, credits and AI disclosure are filled
+  in. The release date (August 1993) comes from IGDB.
+- Achievements are possible there; postponed by the owner on 2026-12-30.
 
 ## Visual
 
