@@ -4,13 +4,15 @@ Historical log, preserved verbatim: [continuation-log-2026-11.md](history/contin
 
 ## Shipped
 
-The latest public release is **v0.8.3**, published on
-2026-12-24 ([release notes](../release/v0.8.3.md), CI run 51688904058,
-all three platforms green). It adds MODS → ALT TITLE MUSIC (default OFF).
+The latest public release is **v0.8.4**, published on
+2026-12-29 ([release notes](../release/v0.8.4.md), CI run 52635889433,
+all three platforms green). It fixes objects flashing in the wrong place, uneven
+60 fps motion and cheats touching a race in progress, and adds V-SYNC and
+resolution changes without a restart.
 
 Earlier release notes:
 
-- [v0.8.2](../release/v0.8.2.md), [v0.8.1](../release/v0.8.1.md), [v0.8.0](../release/v0.8.0.md)
+- [v0.8.3](../release/v0.8.3.md), [v0.8.2](../release/v0.8.2.md), [v0.8.1](../release/v0.8.1.md), [v0.8.0](../release/v0.8.0.md)
 - [v0.7.1](../release/v0.7.1.md), [v0.7.0](../release/v0.7.0.md), [v0.6.0](../release/v0.6.0.md)
 - [v0.5.0](../release/v0.5.0.md), [v0.4.0](../release/v0.4.0.md), [v0.3.0](../release/v0.3.0.md)
 - [v0.2.0](../release/v0.2.0.md), [v0.1.0](../release/v0.1.0.md)
@@ -31,8 +33,9 @@ Music/SFX faders; the rejected Clean FM/engine-sample options must not return.
 
 ## Open work
 
-- **Stutters on the Steam Deck at 4×.** The owner played the build of 2026-12-29:
-  much steadier, not free of stutters; when they happen is not known yet. The big lag
+- **Short stutters on the Steam Deck, at 2× too** (postponed by the owner). He played
+  the build of 2026-12-29: much steadier; what is left is very short and may come in
+  tighter curves. The big lag
   spikes were fixed in v0.8.2: v0.8.x could show almost no
   pictures once a frame cost more than 16.7 ms. Causes, measurements and what is
   left: [HIGHRES.md §19](HIGHRES.md#19-cost-on-a-slow-host-2026-12-24).

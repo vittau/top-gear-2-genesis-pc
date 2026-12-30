@@ -1,6 +1,6 @@
-# Project status (2026-12-24)
+# Project status (2026-12-29)
 
-The latest release is [v0.8.3](../release/v0.8.3.md). See
+The latest release is [v0.8.4](../release/v0.8.4.md). See
 [CONTINUATION.md](CONTINUATION.md) to resume work,
 [ROADMAP.md](ROADMAP.md) for plans, [tasks](tasks/README.md) for specs and
 [VALIDATION.md](VALIDATION.md) for test results.

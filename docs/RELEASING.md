@@ -86,7 +86,7 @@ change to platform-specific code. Superseded runs are cancelled.
 
 ## Packaging verification status
 
-The v0.8.3 build (run 51688904058) passed all three platform jobs,
+The v0.8.4 build (run 52635889433) passed all three platform jobs,
 Linux verification and draft assembly. The published release contains
 the four packages and `SHA256SUMS`.
 
