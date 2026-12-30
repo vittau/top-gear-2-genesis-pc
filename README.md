@@ -2,6 +2,8 @@
 
 <p align="center"><img src="tools/release/tg2recomp.png" width="128" alt="TG2Recomp: silver, indigo and red racing prototype banking through a yellow and red blur"></p>
 
+<p align="center"><a href="https://recomplauncher.com/game/top-gear-2-genesis-pc"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.png" height="48" alt="Get it on RecompLauncher"></a></p>
+
 A native, widescreen, 60 fps static recompilation of *Top Gear 2* (USA) for
 the Sega Genesis / Mega Drive.
 
@@ -172,10 +174,9 @@ Download versioned builds from the
 Every download is self-contained: SDL and the C/C++ runtime are linked in, and
 there is nothing to install, compile or generate.
 
-The game is also on RecompLauncher, which asks for your ROM once, starts the
-game directly and keeps it updated:
-
-<p><a href="https://recomplauncher.com/game/top-gear-2-genesis-pc"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.png" height="48" alt="Get it on RecompLauncher"></a></p>
+The game is also on
+[RecompLauncher](https://recomplauncher.com/game/top-gear-2-genesis-pc), which
+asks for your ROM once, starts the game directly and keeps it updated.
 
 Release assets:
 
