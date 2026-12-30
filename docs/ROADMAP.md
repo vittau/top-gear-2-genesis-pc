@@ -78,7 +78,10 @@ recomplauncher.com since 2026-11-11, fed by our GitHub releases.
 - `recomplauncher.json` gives players one-click setup, options on the game's
   page and save backups. In every package since v0.8.4 (see
   [RELEASING.md](RELEASING.md#recomplauncher)), and the page shows it as read.
-  We have not tried it in the launcher ourselves yet.
+  The owner installed and played v0.8.5 through the launcher on an Apple
+  Silicon Mac (2026-12-30). The AppImage on the Steam Deck is not tried yet.
+  The launcher finds a Genesis ROM by itself only when the file name has the
+  words "Top Gear 2"; any other name is picked by hand once.
 - The owner is a verified developer there since 2026-12-30. The cover is now a
   Genesis one, and the feature list, tags, credits and AI disclosure are filled
   in. The release date (August 1993) comes from IGDB.
