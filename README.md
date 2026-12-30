@@ -172,6 +172,11 @@ Download versioned builds from the
 Every download is self-contained: SDL and the C/C++ runtime are linked in, and
 there is nothing to install, compile or generate.
 
+The game is also on RecompLauncher, which asks for your ROM once, starts the
+game directly and keeps it updated:
+
+<p><a href="https://recomplauncher.com/game/top-gear-2-genesis-pc"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.png" height="48" alt="Get it on RecompLauncher"></a></p>
+
 Release assets:
 
 | Platform | File | Requirements |
