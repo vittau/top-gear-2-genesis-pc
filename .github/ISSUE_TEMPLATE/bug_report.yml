@@ -19,6 +19,7 @@ body:
     attributes:
       label: System
       options:
+        - Choose your system
         - Windows
         - Steam Deck
         - Linux
