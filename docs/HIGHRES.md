@@ -2170,7 +2170,7 @@ steps. A row whose exterior is nibble 5 (`tg2_road_marks_only`) now takes its
 silhouette from the outermost marks.
 
 **Where the headlights end.** Dark row `k'` is exactly as wide as lit row `2k'+1`
-(all 14 rows shown with marks in Athens), but the emitter shows it in place of
+(all 12 rows that Athens showed in both atlases), but the emitter shows it in place of
 rows `2k'-1` and `2k'`. The dark road is therefore authored 1–2 px too wide on each
 side. Fitting it apart from the lit road made the step worse on hills. Now:
 
